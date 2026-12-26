@@ -131,8 +131,29 @@ class YouTube:
                 break
         return list(aus.values())
 
-    async def playlist_videos(self, playlist: str) -> list[dict[str, str]]:
+    async def playlist_videos(self, playlist: str) -> list[dict[str, Any]]:
         """Videos einer Playlist in ihrer Reihenfolge, auch doppelte. ``da``: noch abspielbar."""
+        return [{k: v for k, v in e.items() if k != "eintrag"} for e in await self._eintraege(playlist)]
+
+    async def playlist_verschwundene(self, playlist: str) -> tuple[list[dict[str, str]], int]:
+        """Einträge gelöschter und privater Videos: (die es sicher nicht mehr gibt, Zahl der doch noch vorhandenen)."""
+        weg = [{"id": e["id"], "eintrag": e["eintrag"]} for e in await self._eintraege(playlist) if not e["da"]]
+        ids = list(dict.fromkeys(e["id"] for e in weg if e["id"]))
+        gibt_es: set[str] = set()
+        for i in range(0, len(ids), 50):  # Gegenprobe: Was YouTube noch einzeln kennt, bleibt drin
+            daten = await self._holen("videos", part="id", id=",".join(ids[i:i + 50]), maxResults=50)
+            gibt_es |= {str(e.get("id")) for e in daten.get("items") or []}
+        sicher = [e for e in weg if e["id"] not in gibt_es]
+        return sicher, len(weg) - len(sicher)
+
+    async def eintrag_loeschen(self, eintrag: str) -> None:
+        try:
+            await self._senden("DELETE", "playlistItems", {"id": eintrag})
+        except QuellenFehler as err:
+            if err.grund not in ("playlistItemNotFound", "404"):  # schon weg
+                raise
+
+    async def _eintraege(self, playlist: str) -> list[dict[str, Any]]:
         aus: list[dict[str, Any]] = []
         seite = ""
         for _ in range(MAX_SEITEN):
@@ -140,7 +161,7 @@ class YouTube:
             daten = await self._holen("playlistItems", part="snippet", playlistId=playlist, maxResults=50, **mehr)
             for e in daten.get("items") or []:
                 kopf = e.get("snippet") or {}
-                aus.append({"id": str((kopf.get("resourceId") or {}).get("videoId") or ""), "titel": str(kopf.get("title") or ""),
+                aus.append({"eintrag": str(e.get("id") or ""), "id": str((kopf.get("resourceId") or {}).get("videoId") or ""), "titel": str(kopf.get("title") or ""),
                             "kanal": str(kopf.get("videoOwnerChannelTitle") or ""),
                             "da": bool(kopf.get("videoOwnerChannelTitle"))})
             seite = str(daten.get("nextPageToken") or "")

@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.14.0";
+const VERSION = "1.15.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1474,6 +1474,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     this._plSort = "name";
     this._plDoppelt = false;
     this._plWahl = null; // Mehrfachauswahl in der Übersicht der Playlists: Set, null: aus
+    this._plFrage = null; // Rückfrage vor dem Löschen oder Entfernen: { art: "loeschen" | "raus", ids } (raus ohne ids: alle Playlists)
     this._pz = null; // Zusammenführen vorbereiten: { ids, ziel, ohne: Set, name, loeschen, vorschau }
     this._zieht = false; // in der Warteschlange wird gerade eine Zeile gezogen: so lange nichts neu zeichnen
     this._zug = null; // Rückmeldung nach dem Ziehen: { id, text, art }
@@ -1682,7 +1683,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     this._setzen("zurueck", da && abos ? this._zurueck(s) : "");
     this._setzen("inhalt", this._fehler && !da ? this._hinweis("fehler", "mdi:alert-circle-outline", `<b>${HERKUNFT} antwortet nicht.</b><br>${esc(this._fehler)}`)
       : !da ? `<p class="leise">Wird geladen …</p>` : listen ? (l ? this._listenVideos(l) : this._listenUebersicht()) : schlange ? this._schlange() : playlists ? (p ? this._plVideos(p) : this._playlists()) : !abos ? this._einstellungen() : s ? this._liste(s, folgen) : this._abos());
-    this._setzen("auswahl", s && this._auswahl ? this._auswahlLeiste() : "");
+    this._setzen("auswahl", s && this._auswahl ? this._auswahlLeiste() : da && playlists && !p && this._pl ? this._plWahlLeiste(this._pl) : "");
     this._setzen("erkl", da ? this._erklaerungen() : "");
     const fenster = w.getElementById("fenster");
     this._setzen("fenster", this._fenster ? this._fensterInhalt() : "");
@@ -1698,6 +1699,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     this._tab = tab;
     this._standardansicht();
     this._frage = "";
+    this._plFrage = null;
     this._render();
     if (!(tab !== "einstellungen" && !id && vorher && this._zurueckZurZeile(vorher))) PebsPosition.zeigen(this.shadowRoot.getElementById("kopf"), { ganz: true, glatt: false });
     if (id || tab === "playlists") { await this._folgenLaden(); this._render(); }
@@ -2002,19 +2004,52 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     const liste = d.liste.filter(passt).sort({ name: nachName, anzahl: (a, b) => b.anzahl - a.anzahl || nachName(a, b), neu: (a, b) => b.angelegt.localeCompare(a.angelegt) }[this._plSort]);
     let letzte = "";
     const zeilen = liste.map((p) => { const g = this._plSort === "name" ? buchstabe(p) : "", kopf = g !== letzte ? `<h3 class="gruppe">${esc(g)}</h3>` : ""; letzte = g; return kopf + this._plZeile(p); }).join("");
-    const w = this._plWahl, wahl = w ? `<div class="auswahl"><b>${zahl(w.size)} ausgewählt</b><div class="knoepfe"><button type="button" class="knopf klein" data-aktion="pz" data-ids="${esc([...w].join(","))}"${w.size < 2 ? " disabled" : ""}><ha-icon icon="mdi:call-merge"></ha-icon><span>Zusammenführen …</span></button></div></div>` : "";
-    return `${oben}${w && w.size > 1 && this._plZusammen([...w]) || wahl}${zeilen ? `<div class="abos">${zeilen}</div>` : `<p class="leise">Keine passende Playlist.</p>`}${unten}`;
+    const w = this._plWahl;
+    const mitWeg = d.liste.filter((p) => p.weg), weg = mitWeg.reduce((n, p) => n + p.weg, 0), raus = !w && weg && !this._plRausLaeuft() && d.konto.schreiben ? this._plFrageRaus([], weg, mitWeg.length) : "";
+    if (w && this._plFrage?.art === "loeschen") return `${oben}${this._plFrageLoeschen(d)}${zeilen ? `<div class="abos">${zeilen}</div>` : ""}${unten}`;
+    return `${oben}${raus}${w && w.size > 1 && this._plZusammen([...w]) || ""}${zeilen ? `<div class="abos">${zeilen}</div>` : `<p class="leise">Keine passende Playlist.</p>`}${unten}`;
+  }
+
+  /* Klebt unten am Bildrand, damit man nach dem Anhaken nicht nach oben rollen muss */
+  _plWahlLeiste(d) {
+    const w = this._plWahl, worte = norm(this._plSuche.trim()).split(/\s+/).filter(Boolean), liste = d.liste.filter((p) => enthaelt(p.name, worte));
+    if (!w || this._plFrage || this._pz) return "";
+    return `<div class="auswahl"><b>${zahl(w.size)} ausgewählt</b><div class="knoepfe"><button type="button" class="knopf klein" data-aktion="pz" data-ids="${esc([...w].join(","))}"${w.size < 2 ? " disabled" : ""}><ha-icon icon="mdi:call-merge"></ha-icon><span>Zusammenführen …</span></button>${d.konto.schreiben ? `<button type="button" class="knopf klein" data-aktion="pl-frage" data-wert="loeschen" data-ids="${esc([...w].join(","))}"${w.size ? "" : " disabled"}><ha-icon icon="mdi:delete-outline"></ha-icon><span>Löschen …</span></button>` : ""}<button type="button" class="knopf flach klein" data-aktion="pl-alle" data-ids="${esc(liste.map((p) => p.id).join(","))}">${liste.length && liste.every((p) => w.has(p.id)) ? "Keine" : worte.length ? "Alle Treffer" : "Alle"} auswählen</button></div></div>`;
+  }
+
+  /* Rückfrage bzw. Zusammenführen steht über der Liste */
+  _plZeigen() { PebsPosition.zeigen(this.shadowRoot.querySelector("#inhalt .pz, #leiste .pz"), { ganz: true }); }
+
+  _plRausLaeuft() { return this._pl.auftraege.some((a) => a.art === "raus" && a.stand !== "fertig"); }
+
+  _plTage(n) { const t = Math.ceil(n / 180); return t > 1 ? ` Wegen des Tageslimits von YouTube dauert das etwa ${zahl(t)} Tage.` : ""; }
+
+  _plFrageLoeschen(d) {
+    const alle = this._plFrage.ids.map((i) => d.liste.find((p) => p.id === i)).filter(Boolean), n = alle.length, videos = alle.reduce((s, p) => s + p.anzahl, 0);
+    return `<section class="pz"><h3>${n === 1 ? "Diese Playlist" : `Diese ${zahl(n)} Playlists`} bei YouTube löschen?</h3><ul>${alle.map((p) => `<li>${esc(p.name)} <small>(${zahl(p.anzahl)} ${p.anzahl === 1 ? "Video" : "Videos"})</small></li>`).join("")}</ul>
+      <p class="leise">Zusammen ${zahl(videos)} ${videos === 1 ? "Video" : "Videos"}. Vorher sichert Home Assistant den Inhalt, unter „Gelöschte Playlists“ lassen sie sich neu anlegen.${this._plTage(n)}</p>
+      <div class="knoepfe"><button type="button" class="knopf warnung" data-aktion="pl-ja"${n ? "" : " disabled"}><ha-icon icon="mdi:delete-outline"></ha-icon><span>${n === 1 ? "1 Playlist" : `${zahl(n)} Playlists`} löschen</span></button><button type="button" class="knopf flach klein" data-aktion="pl-nein">Nicht löschen</button></div></section>`;
+  }
+
+  /* Hinweis mit Knopf, nach dem Antippen die Rückfrage. ids leer: alle Playlists */
+  _plFrageRaus(ids, n, listen) {
+    const was = n === 1 ? "1 nicht mehr verfügbares Video" : `${zahl(n)} nicht mehr verfügbare Videos`, wo = ids.length ? "" : ` in ${listen === 1 ? "1 Playlist" : `${zahl(listen)} Playlists`}`, f = this._plFrage;
+    if (f?.art !== "raus" || f.ids.join() !== ids.join()) return `<div class="auto"><span><b>${was}</b>${wo}</span><button type="button" class="knopf klein" data-aktion="pl-frage" data-wert="raus" data-ids="${esc(ids.join(","))}"><ha-icon icon="mdi:broom"></ha-icon><span>${n === 1 ? "Entfernen" : "Alle entfernen"} …</span></button></div>`;
+    return `<section class="pz"><h3>${was}${wo} entfernen?</h3>
+      <p class="leise">Das sind Videos, die bei YouTube gelöscht oder auf privat gestellt wurden. Vor dem Entfernen fragt Home Assistant bei YouTube noch einmal nach. Zurückholen lassen sie sich danach nicht, alle anderen Videos bleiben.${this._plTage(n)}</p>
+      <div class="knoepfe"><button type="button" class="knopf warnung" data-aktion="pl-ja"><ha-icon icon="mdi:broom"></ha-icon><span>${n === 1 ? "Entfernen" : "Alle entfernen"}</span></button><button type="button" class="knopf flach klein" data-aktion="pl-nein">Nicht entfernen</button></div></section>`;
   }
 
   _plZeile(p) {
     const w = !this._plDoppelt && this._plWahl, an = !!w && w.has(p.id);
     return `<button type="button" class="zeile abo${an ? " gewaehlt" : ""}" data-aktion="${w ? "pl-waehlen" : "playlist"}" data-serie="${esc(p.id)}"${w ? ` aria-pressed="${an}"` : ""}><span class="klein-bild">${p.bild && p.anzahl ? `<img src="${esc(p.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>
-      <span class="z-text"><b>${esc(p.name)}</b><small>${zahl(p.anzahl)} ${p.anzahl === 1 ? "Video" : "Videos"} · ${PL_SICHT[p.sicht] || "privat"} · angelegt ${datum(p.angelegt)}</small></span><ha-icon icon="${w ? (an ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline") : "mdi:chevron-right"}"></ha-icon></button>`;
+      <span class="z-text"><b>${esc(p.name)}</b><small>${zahl(p.anzahl)} ${p.anzahl === 1 ? "Video" : "Videos"} · ${PL_SICHT[p.sicht] || "privat"} · angelegt ${datum(p.angelegt)}${p.weg ? ` · ${zahl(p.weg)} nicht mehr verfügbar` : ""}</small></span><ha-icon icon="${w ? (an ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline") : "mdi:chevron-right"}"></ha-icon></button>`;
   }
 
   _plLeisteEine(p) {
     return `<div class="auto"><span>${zahl(p.anzahl)} ${p.anzahl === 1 ? "Video" : "Videos"} · ${PL_SICHT[p.sicht] || "privat"} · angelegt ${datum(p.angelegt)}</span><a class="knopf flach klein" href="https://www.youtube.com/playlist?list=${encodeURIComponent(p.id)}" target="_blank" rel="noopener"><ha-icon icon="mdi:open-in-new"></ha-icon><span>Bei YouTube öffnen</span></a></div>
-      ${this._pl.konto.schreiben ? `<div class="reihe"><input type="text" maxlength="150" data-feld="plname-${esc(p.id)}" data-start="${esc(p.name)}" value="${esc(p.name)}" aria-label="Name der Playlist"><button type="button" class="knopf klein" data-aktion="pl-name" data-serie="${esc(p.id)}">Umbenennen</button><button type="button" class="knopf flach klein${this._wegFrage === p.id ? " warnung" : ""}" data-aktion="pl-loeschen" data-serie="${esc(p.id)}">${this._wegFrage === p.id ? "Wirklich bei YouTube löschen?" : "Löschen"}</button></div>` : ""}
+      ${this._pl.konto.schreiben ? `<div class="reihe"><input type="text" maxlength="150" data-feld="plname-${esc(p.id)}" data-start="${esc(p.name)}" value="${esc(p.name)}" aria-label="Name der Playlist"><button type="button" class="knopf klein" data-aktion="pl-name" data-serie="${esc(p.id)}">Umbenennen</button><button type="button" class="knopf flach klein${this._wegFrage === p.id ? " warnung" : ""}" data-aktion="pl-loeschen" data-serie="${esc(p.id)}">${this._wegFrage === p.id ? "Wirklich bei YouTube löschen?" : "Löschen"}</button></div>${p.weg && !this._plRausLaeuft() ? this._plFrageRaus([p.id], p.weg) : ""}` : ""}
+      ${this._pl.auftraege.some((a) => a.art === "raus" && a.quellen.includes(p.id)) ? this._plAuftraege({ auftraege: this._pl.auftraege.filter((a) => a.art === "raus") }) : ""}
       <input id="suche" class="suchfeld" type="search" placeholder="Video suchen" aria-label="Video suchen" value="${esc(this._suche)}">`;
   }
 
@@ -2028,9 +2063,9 @@ class PebsYoutubeSerienKarte extends HTMLElement {
 
   _plAuftraege(d) {
     return d.auftraege.map((a) => {
-      const was = a.art === "neu" ? "wird neu angelegt" : "wird zusammengeführt", fertig = a.gesamt - a.offen;
-      const text = a.stand === "fertig" ? (a.fehler ? `Fertig, aber: ${esc(a.fehler)}` : a.art === "neu" ? "Neu angelegt" : a.loeschen ? "Zusammengeführt, die übrigen sind gelöscht" : "Zusammengeführt")
-        : a.stand === "fehler" ? `Angehalten: ${esc(a.fehler)}` : a.stand === "wartet" ? `${esc(a.fehler)} Weiter geht es von selbst ${zeitpunkt(a.weiter_ab)}.` : `${zahl(fertig)} von ${zahl(a.gesamt)} Videos eingefügt`;
+      const was = { neu: "wird neu angelegt", loeschen: "wird gelöscht", raus: "wird aufgeräumt" }[a.art] || "wird zusammengeführt", fertig = a.gesamt - a.offen;
+      const text = a.stand === "fertig" ? (a.fehler ? `Fertig, aber: ${esc(a.fehler)}` : a.art === "neu" ? "Neu angelegt" : a.art === "loeschen" ? "Gelöscht" : a.art === "raus" ? `${a.gesamt === 1 ? "1 nicht mehr verfügbares Video" : `${zahl(a.gesamt)} nicht mehr verfügbare Videos`} entfernt` : a.loeschen ? "Zusammengeführt, die übrigen sind gelöscht" : "Zusammengeführt")
+        : a.stand === "fehler" ? `Angehalten: ${esc(a.fehler)}` : a.stand === "wartet" ? `${esc(a.fehler)} Weiter geht es von selbst ${zeitpunkt(a.weiter_ab)}.` : `${zahl(fertig)} von ${zahl(a.gesamt)} ${{ loeschen: "Playlists gelöscht", raus: "Videos entfernt" }[a.art] || "Videos eingefügt"}`;
       return `<div class="laeuft auftrag"><ha-icon icon="${a.stand === "fertig" ? (a.fehler ? "mdi:alert-circle-outline" : "mdi:check-circle") : a.stand === "laeuft" ? "mdi:sync" : "mdi:pause-circle"}"${a.stand === "laeuft" ? ` class="dreht"` : ""}></ha-icon><div><b>${esc(a.name)}</b><small>${a.stand === "laeuft" ? `${was} · ` : ""}${text}</small></div>
         <div class="knoepfe">${a.stand === "fehler" ? `<button type="button" class="knopf flach klein" data-aktion="pl-nochmal" data-auftrag="${esc(a.id)}">Noch einmal</button>` : ""}<button type="button" class="knopf flach klein" data-aktion="pl-abbrechen" data-auftrag="${esc(a.id)}">${a.stand === "fertig" ? "Ausblenden" : "Abbrechen"}</button></div></div>`;
     }).join("");
@@ -2358,6 +2393,8 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li><b>Vermutlich doppelt:</b> Playlists mit gleichem oder ähnlichem Namen und solche, die großteils dieselben Videos enthalten. „Teil 1“ und „Teil 2“ zählen dabei nicht als ähnlich, große Sammellisten nicht als doppelt. „Nicht doppelt“ blendet eine Gruppe aus.</li>
       <li><b>Zusammenführen (neu in 1.14):</b> bei den doppelten oder über „Mehrere auswählen“. Du wählst, welche Playlist und welcher Name bleibt, siehst in der Vorschau, was dazukommt, und bestätigst. Videos, die schon drin sind, kommen nicht doppelt hinein.</li>
       <li><b>Löschen (neu in 1.14):</b> Nach dem Zusammenführen wird eine Playlist nur gelöscht, wenn alle ihre Videos angekommen sind. Vorher sichert Home Assistant den Inhalt. Unter „Gelöschte Playlists“ lässt sie sich neu anlegen, als neue Playlist mit neuem Link.</li>
+      <li><b>Mehrere löschen (neu in 1.15):</b> „Mehrere auswählen“, Playlists anhaken, „Löschen …“. „Alle auswählen“ hakt alle an, nach einer Suche nur die Treffer. Vor dem Löschen siehst du die Namen und bestätigst.</li>
+      <li><b>Nicht mehr verfügbare Videos entfernen (neu in 1.15):</b> Der Knopf „Alle entfernen …“ steht über der Übersicht (für alle Playlists) und in jeder betroffenen Playlist (nur für diese). Gemeint sind Videos, die bei YouTube gelöscht oder privat sind. Nur in Deutschland gesperrte erkennt Home Assistant nicht.</li>
       <li>YouTube erlaubt rund 200 Änderungen am Tag. Reicht das nicht, wartet der Auftrag und läuft am nächsten Tag von selbst weiter.</li>
       <li>Playlist antippen zeigt ihre Videos. Das Symbol daneben legt ein Video ans Ende der Warteschlange.</li>
       <li>Home Assistant darf hier <b>nur lesen</b>, bis du das Schreibrecht erlaubst. Auch dann ändert es nur, was du bestätigst. „Später ansehen“ gibt YouTube nicht heraus.</li>
@@ -2436,13 +2473,27 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     else if (a === "liste") { this._herkunft = { id: serie, top: el.getBoundingClientRect().top }; this._gehe("listen", serie); }
     else if (a === "playlist") { this._herkunft = { id: serie, top: el.getBoundingClientRect().top }; this._gehe("playlists", serie); }
     else if (a === "pl-sortieren") { this._plSort = el.dataset.wert; this._plDoppelt = false; this._render(); }
-    else if (a === "pl-doppelt") { this._plDoppelt = !this._plDoppelt; this._plWahl = null; this._render(); }
-    else if (a === "pl-wahl") { this._plWahl = this._plWahl ? null : new Set(); this._plDoppelt = false; this._pz = null; this._render(); }
-    else if (a === "pl-waehlen") { if (!this._plWahl.delete(serie)) this._plWahl.add(serie); this._pz = null; this._render(); }
+    else if (a === "pl-doppelt") { this._plDoppelt = !this._plDoppelt; this._plWahl = this._plFrage = null; this._render(); }
+    else if (a === "pl-wahl") { this._plWahl = this._plWahl ? null : new Set(); this._plDoppelt = false; this._pz = this._plFrage = null; this._render(); }
+    else if (a === "pl-waehlen") { if (!this._plWahl.delete(serie)) this._plWahl.add(serie); this._pz = this._plFrage = null; this._render(); }
+    else if (a === "pl-alle") { const ids = el.dataset.ids.split(",").filter(Boolean), weg = ids.every((i) => this._plWahl.has(i)); ids.forEach((i) => (weg ? this._plWahl.delete(i) : this._plWahl.add(i))); this._pz = this._plFrage = null; this._render(); }
+    else if (a === "pl-frage") { this._plFrage = { art: el.dataset.wert, ids: el.dataset.ids.split(",").filter(Boolean) }; this._render(); this._plZeigen(); }
+    else if (a === "pl-nein") { this._plFrage = null; this._render(); }
+    else if (a === "pl-ja") {
+      const f = this._plFrage, loeschen = f.art === "loeschen";
+      this._sp.speichern(el, async () => {
+        await this._plAendern(loeschen ? "mehrere_loeschen" : "entruempeln", f.ids.length ? { quellen: f.ids } : {});
+        this._plFrage = null;
+        if (loeschen) this._plWahl = null;
+        this._render();
+        return true;
+      }, { laeuft: "Wird gestartet …", ok: "✓ Läuft", fehler: "✗ Nicht gestartet" });
+    }
     else if (a === "pz") {
       const ids = el.dataset.ids.split(","), groesste = [...ids].sort((x, y) => (this._pl.liste.find((p) => p.id === y)?.anzahl || 0) - (this._pl.liste.find((p) => p.id === x)?.anzahl || 0))[0];
       this._pz = { ids, ziel: groesste, ohne: new Set(), name: this._pl.liste.find((p) => p.id === groesste)?.name || "", loeschen: true, vorschau: null };
       this._render();
+      this._plZeigen();
     } else if (a === "pz-zu") { this._pz = null; this._render(); }
     else if (a === "pz-ziel") { const alt = this._wert("pz-name"), vorher = this._pz.name; Object.assign(this._pz, { ziel: serie, vorschau: null, name: alt !== vorher ? alt : this._pl.liste.find((p) => p.id === serie).name }); this._pz.ohne.delete(serie); this._render(); }
     else if (a === "pz-ohne") { if (!this._pz.ohne.delete(serie)) this._pz.ohne.add(serie); this._pz.vorschau = null; this._render(); }
@@ -2695,7 +2746,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       dialog { border: 0; border-radius: 16px; padding: 14px 16px; width: min(440px, calc(100vw - 32px)); max-height: 80vh; box-sizing: border-box; overflow: auto; color: var(--ink); background: var(--card-background-color, #fff); font-size: 14px; line-height: 1.4; box-shadow: 0 6px 30px rgba(0,0,0,.35); } dialog::backdrop { background: rgba(0,0,0,.45); }
       .f-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .f-kopf b { font-size: 16px; } .f-liste { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; font: inherit; font-size: 15px; text-align: left; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--rand); padding: 8px 4px; cursor: pointer; } .f-liste ha-icon { color: var(--akzent); flex: none; } .f-liste span { overflow-wrap: anywhere; }
       .suchkopf p { margin: 6px 0; } .suchkopf .chips { margin: 6px 0; } a.chip { text-decoration: none; color: var(--akzent); } .fund { overflow-wrap: anywhere; font-style: italic; }
-      .blaettern { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; margin-bottom: 10px; } .blaettern .knopf { min-width: 0; min-height: 38px; } .blatt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .blatt ha-icon { flex: none; } .blatt.vor { justify-self: start; max-width: 100%; } .blatt.nach { justify-self: end; max-width: 100%; flex-direction: row-reverse; } .blatt:disabled { opacity: .45; cursor: default; } .knopf.an { background: var(--wash); border-color: var(--akzent); } .knopf.warnung { color: var(--rot); border-color: var(--rot); } .kanal { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; } .titel span { overflow-wrap: anywhere; }
+      .blaettern { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; margin-bottom: 10px; } .blaettern .knopf { min-width: 0; min-height: 38px; } .blatt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .blatt ha-icon { flex: none; } .blatt.vor { justify-self: start; max-width: 100%; } .blatt.nach { justify-self: end; max-width: 100%; flex-direction: row-reverse; } .blatt:disabled { opacity: .45; cursor: default; } .knopf.an { background: var(--wash); border-color: var(--akzent); } .knopf.warnung { color: var(--rot); border-color: var(--rot); } .knopf.warnung:not(.flach) { background: var(--rot); color: #fff; } .kanal { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; } .titel span { overflow-wrap: anywhere; }
       .anzahl { display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--akzent) 14%, transparent); border-radius: 12px; padding: 8px 14px; margin: 10px 0; } .anzahl > b { font-size: 32px; line-height: 1.1; color: var(--akzent); } .anzahl > div { display: flex; flex-direction: column; } .anzahl span { font-size: 15px; font-weight: 600; } .anzahl.null { background: var(--wash); } .anzahl.null > b { color: var(--ink2); }
       .auto { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; font-size: 13px; color: var(--ink2); margin: 8px 0; } .auto b { color: var(--ink); font-weight: 500; } .auto-feld { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .auto-feld input { width: 84px; margin: 0 2px; } .auto > small { flex-basis: 100%; }
       .reihe-start { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; } .reihe-start .knoepfe { margin: 6px 0 0; } #reihe .laeuft { flex-wrap: wrap; } #reihe .laeuft > div:first-of-type { flex: 1 1 200px; } #reihe .laeuft .knoepfe { flex: none; flex-direction: row; margin: 0; } .rest { color: var(--akzent); font-weight: 600; }

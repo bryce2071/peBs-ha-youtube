@@ -1032,7 +1032,9 @@ class SerienKern:
     def playlists(self) -> dict[str, Any]:
         p, keine = self._playlists, self._aufraeumen.daten["keine"]
         return {**self._aufraeumen.ansicht, "konto": self._konto.ansicht, "holt": self._playlists_holt, "am": p["am"], "fehler": p["fehler"],
-                "doppelt": [g for g in p["doppelt"] if "|".join(sorted(g["ids"])) not in keine], "liste": [{k: v for k, v in x.items() if k != "videos"} for x in p["liste"]]}
+                "doppelt": [g for g in p["doppelt"] if "|".join(sorted(g["ids"])) not in keine], "liste": [
+                    {**{k: v for k, v in x.items() if k != "videos"}, "weg": sum(not v["da"] for v in x.get("videos") or [])}
+                    for x in p["liste"]]}
 
     def playlist_voll(self, kennung: str) -> dict[str, Any]:
         for p in self._playlists["liste"]:
@@ -1072,10 +1074,10 @@ class SerienKern:
         """Playlists bei YouTube ändern. Wirft QuellenFehler mit einem Text für die Karte."""
         if not self._konto.schreiben and aktion not in ("vorschau", "abbrechen", "nicht_doppelt", "wieder_zeigen"):
             raise QuellenFehler("Home Assistant darf bei YouTube nichts ändern. Bitte das Schreibrecht erlauben.")
-        if self._playlists_holt and aktion in ("umbenennen", "loeschen", "zusammenfuehren"):
+        if self._playlists_holt and aktion in ("umbenennen", "loeschen", "zusammenfuehren", "mehrere_loeschen", "entruempeln"):
             raise QuellenFehler("Die Playlists werden gerade geholt. Bitte gleich noch einmal.")
         ergebnis = await self._aufraeumen.ausfuehren(aktion, d)
-        if aktion in ("zusammenfuehren", "neu_anlegen", "nochmal"):
+        if aktion in ("zusammenfuehren", "mehrere_loeschen", "entruempeln", "neu_anlegen", "nochmal"):
             self.entry.async_create_background_task(self.hass, self._auftraege(), "pebs_youtube_serien_auftraege")
         return ergebnis
 
@@ -1099,7 +1101,7 @@ class SerienKern:
         if self._playlists_holt:
             return ""
         if self._aufraeumen.arbeitet:
-            return "Es werden gerade Playlists zusammengeführt. Danach ist die Anzeige von selbst aktuell."
+            return "Es werden gerade Playlists geändert. Danach ist die Anzeige von selbst aktuell."
         self._playlists_holt = True
         async_dispatcher_send(self.hass, SIGNAL_NEU)
         fehler = ""

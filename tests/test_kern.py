@@ -794,6 +794,86 @@ def test_playlists_zusammenfuehren(hass, monkeypatch):
     lauf(ablauf())
 
 
+def test_playlists_mehrere_loeschen_und_entruempeln(hass, monkeypatch):
+    from conftest import YouTubeKonto
+    from custom_components.pebs_youtube_serien import aufraeumen
+    from custom_components.pebs_youtube_serien.quellen import QuellenFehler
+
+    async def sofort(sek):
+        UHR.vor(sek)
+
+    monkeypatch.setattr(aufraeumen, "asyncio", __import__("types").SimpleNamespace(sleep=sofort, Lock=asyncio.Lock))
+
+    async def ablauf():
+        yt = hass.netz.konto = YouTubeKonto(
+            A=("Eins", ["a1", "x1", "x2", "a2"]), B=("Zwei", ["x1", "x3", "b1"]), C=("Drei", ["c1"]), D=("Vier", ["d1", "x9"]))
+        k = await bauen(hass)
+        k._konto.daten = {"client_id": "i", "client_secret": "g", "token": "t"}
+        hass.netz.google = [(200, {"access_token": "zugriff1", "expires_in": 10**7})]
+
+        async def tun(aktion, **d):
+            await k.async_playlist_aendern(aktion, d)
+            await asyncio.gather(*k.entry.aufgaben)
+
+        def weg():
+            return {p["id"]: (p["anzahl"], p["weg"]) for p in k.playlists["liste"]}
+
+        assert await k.async_konto("holen") == ""
+        assert weg() == {"A": (4, 2), "B": (3, 2), "C": (1, 0), "D": (2, 1)}
+        for aktion in ("mehrere_loeschen", "entruempeln"):
+            with pytest.raises(QuellenFehler, match="Schreibrecht"):
+                await tun(aktion, quellen=["A"])
+        k._konto.daten["schreiben"] = "ja"
+        await k._zugang_sichern()
+
+        # Nur eine Playlist; ohne verschwundene Videos gibt es nichts zu tun
+        with pytest.raises(QuellenFehler, match="keine nicht mehr"):
+            await tun("entruempeln", quellen=["C"])
+        await tun("entruempeln", quellen=["D"])
+        assert yt.listen["D"]["videos"] == ["d1"] and yt.listen["A"]["videos"] == ["a1", "x1", "x2", "a2"]
+        await tun("abbrechen", auftrag=k.playlists["auftraege"][0]["id"])
+
+        # Alle: Kontingent mittendrin leer, Neustart, am nächsten Tag weiter; was YouTube doch noch kennt, bleibt
+        yt.punkte, yt.doch_da = 50, {"x3"}
+        await tun("entruempeln")
+        a = k.playlists["auftraege"][0]
+        assert (a["art"], a["stand"], a["gesamt"], a["offen"]) == ("raus", "wartet", 4, 3) and weg()["A"] == (3, 1)
+        with pytest.raises(QuellenFehler, match="gerade schon entfernt"):
+            await tun("entruempeln")
+        await k.async_stop()
+        k = await bauen(hass, False)
+        k._konto._zugriff = ("zugriff1", UHR.jetzt + kern_modul.timedelta(days=9))
+        assert weg()["A"] == (3, 1)
+        yt.punkte = 10**6
+        yt.stoerung = [(503, "backendError")]
+        UHR.vor(86400)
+        await k._auftraege()
+        a = k.playlists["auftraege"][0]
+        assert (a["stand"], a["gesamt"], a["offen"]) == ("fertig", 3, 0) and a["fehler"].startswith("1 davon")
+        assert yt.listen["A"]["videos"] == ["a1", "a2"] and yt.listen["B"]["videos"] == ["x3", "b1"]
+        assert weg() == {"A": (2, 0), "B": (2, 1), "C": (1, 0), "D": (1, 0)}
+
+        # Mehrere löschen, mit Sicherung und Pause dazwischen
+        with pytest.raises(QuellenFehler, match="mindestens eine"):
+            await tun("mehrere_loeschen", quellen=[])
+        with pytest.raises(QuellenFehler, match="gibt es nicht mehr"):
+            await tun("mehrere_loeschen", quellen=["A", "Q"])
+        yt.punkte = 50
+        await tun("mehrere_loeschen", quellen=["A", "B", "C"])
+        a = k.playlists["auftraege"][-1]
+        assert (a["name"], a["stand"], a["offen"]) == ("3 Playlists", "wartet", 2) and set(yt.listen) == {"B", "C", "D"}
+        assert set(weg()) == {"B", "C", "D"}
+        with pytest.raises(QuellenFehler, match="gelöscht"):
+            await tun("zusammenfuehren", ziel="D", quellen=["C"])
+        yt.punkte = 10**6
+        UHR.vor(86400)
+        await k._auftraege()
+        assert set(yt.listen) == {"D"} == set(weg()) and k.playlists["auftraege"][-1]["stand"] == "fertig"
+        assert {s["name"]: s["anzahl"] for s in k.playlists["sicherungen"]} == {"Eins": 2, "Zwei": 2, "Drei": 1}
+
+    lauf(ablauf())
+
+
 def test_schreibrecht(hass):
     async def ablauf():
         k = await bauen(hass)

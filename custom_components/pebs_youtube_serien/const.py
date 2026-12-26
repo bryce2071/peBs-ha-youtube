@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "pebs_youtube_serien"
 NAME = "peBs YouTube-Serien"
-VERSION = "1.14.0"
+VERSION = "1.15.0"
 
 SPEICHER_SCHLUESSEL = f"{DOMAIN}.daten"
 SPEICHER_ZUGANG = f"{DOMAIN}.zugang"  # YouTube-Schlüssel – getrennt von den Daten, nie in der Ansicht
@@ -25,7 +25,7 @@ WS_SUCHE = f"{DOMAIN}/suche"  # Suche in den Beschreibungen eines Abos
 WS_ABO = f"{DOMAIN}/abonnieren"
 WS_PLAYLISTS = f"{DOMAIN}/playlists"  # eigene Playlists bei YouTube, nur für Administratoren
 WS_PLAYLIST = f"{DOMAIN}/playlist"  # eine davon mit ihren Videos
-WS_AENDERN = f"{DOMAIN}/playlist_aendern"  # zusammenführen, umbenennen, löschen, neu anlegen
+WS_AENDERN = f"{DOMAIN}/playlist_aendern"  # zusammenführen, umbenennen, löschen, neu anlegen, entrümpeln
 WS_KONTO = f"{DOMAIN}/konto"  # Google-Konto verbinden, Playlists holen, trennen
 WS_SCHLUESSEL = f"{DOMAIN}/schluessel"  # bewusst kein Dienst: Dienstaufrufe stehen im Ereignisverlauf
 

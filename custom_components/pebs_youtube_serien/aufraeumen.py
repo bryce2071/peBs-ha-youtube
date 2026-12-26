@@ -1,6 +1,6 @@
-"""Eigene Playlists bei YouTube ändern: zusammenführen, umbenennen, löschen, aus der Sicherung neu anlegen.
+"""Eigene Playlists bei YouTube ändern: zusammenführen, umbenennen, löschen, entrümpeln, aus der Sicherung neu anlegen.
 
-Zusammenführen läuft als Auftrag im Hintergrund, denn das Tageskontingent reicht nur für rund 200 Änderungen. Gelöscht wird
+Zusammenführen, mehrere löschen und Entrümpeln (gelöschte und private Videos herausnehmen) laufen als Auftrag im Hintergrund, denn das Tageskontingent reicht nur für rund 200 Änderungen. Gelöscht wird
 eine Playlist erst, wenn alle ihre Videos nachweislich in der Zielplaylist stehen und ihr Inhalt gesichert ist.
 """
 
@@ -26,7 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 
 KOSTEN = 50  # Punkte je Änderung
 AM_TAG = 9000  # von 10.000; der Rest bleibt fürs Lesen
-SICHERUNGEN = 200
+SICHERUNGEN = 500  # mehr, als sich auf einmal löschen lassen
 PAUSE = 0.3  # Sekunden zwischen zwei Änderungen
 NACHSEHEN = 20  # Sekunden, bis YouTube Eingefügtes auch anzeigt
 VORUEBERGEHEND = {"", "409", "500", "502", "503", "504", "SERVICE_UNAVAILABLE", "ABORTED", "backendError", "internalError",
@@ -79,8 +79,8 @@ class Aufraeumen:
 
     def _frei(self, ids: list[str]) -> None:
         for a in self.daten["auftraege"]:
-            if a["stand"] != "fertig" and {a["ziel"], *a["quellen"]} & set(ids):
-                raise QuellenFehler("Eine dieser Playlists wird gerade schon zusammengeführt.")
+            if a["stand"] != "fertig" and a["art"] != "raus" and {a["ziel"], *a["quellen"]} & set(ids):
+                raise QuellenFehler("Eine dieser Playlists wird gerade schon zusammengeführt oder gelöscht.")
 
     @staticmethod
     def _name(name: Any) -> str:
@@ -132,6 +132,23 @@ class Aufraeumen:
             self._frei([p["id"]])
             await self._loeschen(p["id"])
             await self._geaendert()
+        elif aktion == "mehrere_loeschen":
+            alle = [self._playlist(q) for q in dict.fromkeys(d.get("quellen") or [])]
+            if not alle:
+                raise QuellenFehler("Bitte mindestens eine Playlist auswählen.")
+            self._frei([p["id"] for p in alle])
+            await self._auftrag("loeschen", alle[0]["name"] if len(alle) == 1 else f"{len(alle)} Playlists",
+                                quellen=[p["id"] for p in alle], offen=[{"id": p["id"], "titel": p["name"]} for p in alle])
+        elif aktion == "entruempeln":  # ohne ``quellen``: alle Playlists
+            if any(a["art"] == "raus" and a["stand"] != "fertig" for a in self.daten["auftraege"]):
+                raise QuellenFehler("Nicht mehr verfügbare Videos werden gerade schon entfernt.")
+            alle = [self._playlist(q) for q in dict.fromkeys(d["quellen"])] if d.get("quellen") else self._stand()["liste"]
+            alle = [p for p in alle if any(not v["da"] for v in p.get("videos") or [])]
+            if not alle:
+                raise QuellenFehler("Hier gibt es keine nicht mehr verfügbaren Videos.")
+            await self._auftrag("raus", alle[0]["name"] if len(alle) == 1 else f"{len(alle)} Playlists",
+                                quellen=[p["id"] for p in alle], behalten=0,
+                                offen=[{"id": v["id"], "liste": p["id"]} for p in alle for v in p["videos"] if not v["da"]])
         elif aktion == "neu_anlegen":
             s = next((s for s in self.daten["sicherungen"] if s["id"] == d.get("sicherung")), None)
             if s is None:
@@ -195,7 +212,7 @@ class Aufraeumen:
                 except QuellenFehler as err:
                     await self._fehler(a, err)
                 except Exception:  # noqa: BLE001 – ein Programmfehler darf nicht in einer Endlosschleife landen
-                    _LOGGER.exception("Playlists zusammenführen: unerwarteter Fehler")
+                    _LOGGER.exception("Playlists ändern: unerwarteter Fehler")
                     a.update(stand="fehler", fehler="Unerwarteter Fehler, Einzelheiten stehen im Protokoll.")
                     await self._sichern()
 
@@ -232,6 +249,9 @@ class Aufraeumen:
     async def _einer(self, a: dict[str, Any]) -> None:
         a.update(stand="laeuft", fehler="", weiter_ab="")
         youtube = self._youtube()
+        if a["art"] in ("loeschen", "raus"):
+            await (self._mehrere_loeschen(a) if a["art"] == "loeschen" else self._entruempeln(a, youtube))
+            return
         if a["art"] == "neu" and not a["ziel"]:
             s = next((s for s in self.daten["sicherungen"] if s["id"] == a["sicherung"]), None)
             if s is None:
@@ -281,6 +301,59 @@ class Aufraeumen:
         a["stand"] = "fertig"
         await self._geaendert()
         await self._sichern()
+
+    async def _mehrere_loeschen(self, a: dict[str, Any]) -> None:
+        try:
+            while a["offen"] and self._gilt(a):
+                await self._loeschen(a["offen"][0]["id"])
+                a["offen"].pop(0)
+                a["versuche"] = 0
+                await self._sichern()
+                await asyncio.sleep(PAUSE)
+            a["stand"] = "laeuft" if a["offen"] else "fertig"
+        finally:
+            await self._geaendert()
+        await self._sichern()
+
+    async def _entruempeln(self, a: dict[str, Any], youtube: YouTube) -> None:
+        """Playlist für Playlist frisch lesen und nur herausnehmen, was YouTube wirklich nicht mehr hat."""
+        try:
+            while a["offen"] and self._gilt(a):
+                liste = a["offen"][0]["liste"]
+                rest = [x for x in a["offen"] if x["liste"] != liste]
+                try:
+                    weg, behalten = await youtube.playlist_verschwundene(liste)
+                except QuellenFehler as err:
+                    if err.grund != "playlistNotFound":
+                        raise
+                    weg, behalten = [], 0  # inzwischen gelöscht
+                fertig = a["gesamt"] - len(a["offen"])
+                a["offen"] = [{"id": e["id"], "liste": liste, "eintrag": e["eintrag"]} for e in weg] + rest
+                a["gesamt"] = fertig + len(a["offen"])
+                while a["offen"] and a["offen"][0]["liste"] == liste and self._gilt(a):
+                    await youtube.eintrag_loeschen(a["offen"][0]["eintrag"])
+                    self._herausnehmen(liste, a["offen"].pop(0)["id"])
+                    a["versuche"] = 0
+                    await self._sichern()
+                    await asyncio.sleep(PAUSE)
+                a["behalten"] += behalten
+            if not a["offen"]:
+                a["stand"] = "fertig"
+                if a["behalten"]:
+                    a["fehler"] = f"{a['behalten']} davon kennt YouTube doch noch, sie bleiben drin."
+        finally:
+            await self._geaendert()
+        await self._sichern()
+
+    def _herausnehmen(self, liste: str, video: str) -> None:
+        """Auch aus der geladenen Kopie, denn YouTube zeigt Entferntes manchmal noch eine Weile."""
+        for p in self._stand()["liste"]:
+            if p["id"] == liste:
+                for i, v in enumerate(p["videos"]):
+                    if v["id"] == video and not v["da"]:
+                        del p["videos"][i]
+                        p["anzahl"] = len(p["videos"])
+                        return
 
     async def _quellen_loeschen(self, a: dict[str, Any], youtube: YouTube) -> list[str]:
         """Nur löschen, was nachweislich ganz im Ziel steht. Gibt die Namen der übrig gebliebenen zurück."""

@@ -218,6 +218,7 @@ class YouTubeKonto:
     def __init__(self, **playlists):
         self.listen = {k: {"title": n, "description": f"Text {k}", "videos": list(v)} for k, (n, v) in playlists.items()}
         self.weg = set()  # Videos, die YouTube nicht mehr annimmt
+        self.doch_da = set()  # ohne Kanal gemeldet, einzeln aber noch bekannt
         self.punkte = 10**6
         self.stoerung = []  # so antworten die nächsten Änderungen
         self.aenderungen = []
@@ -249,10 +250,12 @@ class YouTubeKonto:
 
         if methode == "GET" and teil == "playlists":
             return 200, {"items": [eintrag(k) for k in ([params["id"]] if "id" in params else self.listen) if k in self.listen]}
+        if methode == "GET" and teil == "videos":
+            return 200, {"items": [{"id": i} for i in params["id"].split(",") if i in self.doch_da]}
         if methode == "GET":
             if params["playlistId"] not in self.listen:
                 return fehler(404, "playlistNotFound")
-            return 200, {"items": [{"snippet": {"title": f"T{n}", "resourceId": {"videoId": n},
+            return 200, {"items": [{"id": f"{params['playlistId']}:{n}", "snippet": {"title": f"T{n}", "resourceId": {"videoId": n},
                                                 **({} if n.startswith("x") else {"videoOwnerChannelTitle": "K"})}}
                                    for n in self.listen[params["playlistId"]]["videos"]]}
         if self.stoerung:
@@ -261,6 +264,12 @@ class YouTubeKonto:
             return fehler(403, "quotaExceeded")
         self.punkte -= 50
         self.aenderungen.append((methode, teil, params, inhalt))
+        if teil == "playlistItems" and methode == "DELETE":
+            k, n = params["id"].split(":")
+            if n not in self.listen.get(k, {"videos": []})["videos"]:
+                return fehler(404, "playlistItemNotFound")
+            self.listen[k]["videos"].remove(n)
+            return 204, None
         if teil == "playlistItems":
             s = inhalt["snippet"]
             if s["resourceId"]["videoId"] in self.weg:
