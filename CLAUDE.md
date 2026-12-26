@@ -41,3 +41,12 @@
 ## Öffentliches Repo
 
 - Keine Schlüssel, Entitäten oder private Angaben des Nutzers in Code, Tests oder Commits.
+
+## Zahlen vom Menü bis zum Eintrag (ab 1.17.0, Regel für alle peBs-Karten)
+
+- Wunsch des Nutzers: Jede Zahl im Menü führt über Tab → Reiter der Karte → Bereich bis zum einzelnen Eintrag; auf jeder
+  Ebene ergibt die Summe die Zahl darüber. Keine Zahl neben der Kartenüberschrift. Orange (`.g-zahl`) zählt im Menü mit,
+  `.g-zahl.grau` ist nur eine Anzahl. Die Zahl links, am Tab und die Farben setzt „peBs Menü-Zahlen“
+  (`www/peBs-menue-zahlen/peBs-menue-zahlen.js` in Home Assistant, Liste PUNKTE) – ändert sich hier, was zählt, dort mitziehen.
+- Hier: `_neuChip` am Bereich „Abos“ und an jeder Gruppenüberschrift; die Zahl je Abo ist orange, wenn es mitzählt
+  (`in_allen`), sonst grau.

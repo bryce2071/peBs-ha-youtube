@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.16.0";
+const VERSION = "1.17.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1745,7 +1745,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     }
     return `<div class="kopf"><div class="titel"><ha-icon icon="mdi:television-play"></ha-icon><span>${esc(this._config?.titel || HERKUNFT)}</span></div>
       <div class="knoepfe">${abos ? `${d?.schluessel && this._serien().length && this._tab !== "playlists" ? akt("", d.holt, "Alle Abos aktualisieren") : ""}${zahnrad("tab", "Einstellungen")}`
-        : `<button type="button" class="knopf flach klein" data-aktion="tab"><ha-icon icon="mdi:arrow-left"></ha-icon><span>${nurEins ? "Folgen" : "Zurück"}</span></button>`}</div></div>${abos && d ? `<div class="bereiche${this._hass.user?.is_admin ? " vier" : ""}" role="tablist">${[["abos", "mdi:youtube-subscription", "Abos", d.serien.length], ["schlange", "mdi:playlist-play", "Warteschlange", d.schlange?.videos.length || 0], ["listen", "mdi:playlist-star", "Meine Listen", d.listen.length], ...(this._hass.user?.is_admin ? [["playlists", "mdi:youtube", "Playlists", this._pl?.liste.length]] : [])].map(([id, icon, text, n]) => `<button type="button" role="tab" class="${this._tab === id ? "an" : ""}" aria-selected="${this._tab === id}" data-aktion="bereich" data-wert="${id}"><ha-icon icon="${icon}"></ha-icon><span>${text}${n === undefined ? "" : ` (${zahl(n)})`}</span></button>`).join("")}</div>` : ""}`;
+        : `<button type="button" class="knopf flach klein" data-aktion="tab"><ha-icon icon="mdi:arrow-left"></ha-icon><span>${nurEins ? "Folgen" : "Zurück"}</span></button>`}</div></div>${abos && d ? `<div class="bereiche${this._hass.user?.is_admin ? " vier" : ""}" role="tablist">${[["abos", "mdi:youtube-subscription", "Abos", d.serien.length], ["schlange", "mdi:playlist-play", "Warteschlange", d.schlange?.videos.length || 0], ["listen", "mdi:playlist-star", "Meine Listen", d.listen.length], ...(this._hass.user?.is_admin ? [["playlists", "mdi:youtube", "Playlists", this._pl?.liste.length]] : [])].map(([id, icon, text, n]) => `<button type="button" role="tab" class="${this._tab === id ? "an" : ""}" aria-selected="${this._tab === id}" data-aktion="bereich" data-wert="${id}"><ha-icon icon="${icon}"></ha-icon><span>${text}${n === undefined ? "" : ` (${zahl(n)})`}</span>${id === "abos" ? this._neuChip(d.serien) : ""}</button>`).join("")}</div>` : ""}`;
   }
 
   // ------------------------------------------------------------ Aktualisieren, nacheinander abspielen
@@ -1856,7 +1856,13 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     if (!liste.length) return `<p class="leise">Kein passendes Abo.</p>`;
     const gruppe = { name: buchstabe, video: (s) => zeitraum(s.neueste?.datum || ""), neu: () => "" }[this._aboSort];
     let letzte = "";
-    return `<div class="abos">${liste.map((s) => { const g = gruppe(s), kopf = g !== letzte ? `<h3 class="gruppe">${esc(g)}</h3>` : ""; letzte = g; return kopf + this._aboZeile(s); }).join("")}</div>`;
+    return `<div class="abos">${liste.map((s) => { const g = gruppe(s), kopf = g !== letzte ? `<h3 class="gruppe">${esc(g)} ${this._neuChip(liste.filter((x) => gruppe(x) === g))}</h3>` : ""; letzte = g; return kopf + this._aboZeile(s); }).join("")}</div>`;
+  }
+
+  /* Neue Videos der Abos mit Haken „Mitspielen“ – dieselbe Zählung wie die Zahl links im Menü (ab 1.17.0) */
+  _neuChip(serien) {
+    const n = serien.filter((s) => s.in_allen).reduce((x, s) => x + Math.max(0, s.anzahl - s.gesehen), 0);
+    return n ? `<span class="g-zahl" title="${zahl(n)} noch nicht gesehen">${zahl(n)}</span>` : "";
   }
 
   _aboZeile(s) {
@@ -1866,7 +1872,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
         : `<small>${s.holt || s.wartet ? (this._d.schluessel ? "Folgen werden geladen …" : "wartet auf den Schlüssel") : "Keine Folgen gefunden"}</small>`;
     return `<button type="button" class="zeile abo${offen ? " hat-neue" : ""}" data-aktion="serie" data-serie="${esc(s.id)}">
       <span class="klein-bild">${n ? `<img src="${bild(n.id)}" alt="" loading="lazy">` : ""}</span>
-      <span class="z-text"><b>${esc(s.name || s.link)} <span class="offen${offen ? "" : " null"}" title="${zahl(offen)} nicht gesehen">${zahl(offen)}</span></b>${unten}</span>
+      <span class="z-text"><b>${esc(s.name || s.link)} <span class="offen${offen && s.in_allen ? "" : " null"}" title="${zahl(offen)} nicht gesehen${offen && !s.in_allen ? " – ohne Haken „Mitspielen“, zählt oben nicht mit" : ""}">${zahl(offen)}</span></b>${unten}</span>
       <ha-icon icon="${s.holt ? "mdi:refresh" : "mdi:chevron-right"}"${s.holt ? ` class="dreht"` : ""}></ha-icon></button>`;
   }
 
@@ -2789,6 +2795,13 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       .reihe-start { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; } .reihe-start .knoepfe { margin: 6px 0 0; } #reihe .laeuft { flex-wrap: wrap; } #reihe .laeuft > div:first-of-type { flex: 1 1 200px; } #reihe .laeuft .knoepfe { flex: none; flex-direction: row; margin: 0; } .rest { color: var(--akzent); font-weight: 600; }
       .fern { flex-wrap: wrap; } .fern > div:first-of-type { flex: 1 1 220px; } .laeuft > .fb { display: flex; flex-direction: row; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .fb .knopf:disabled { opacity: .45; cursor: default; } .ton { display: inline-flex; align-items: center; gap: 4px; } .ton b { min-width: 48px; text-align: center; } .knopf.rund { min-width: 42px; min-height: 42px; padding: 0; justify-content: center; border-radius: 50%; }
       .summe { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--ink2); font-size: 13px; margin: 8px 0; }
+      .g-zahl { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: 0; flex: none; background: var(--accent-color, #ff9800); color: var(--text-accent-color, #fff); }
+      .g-zahl.grau { background: color-mix(in srgb, var(--secondary-text-color, #727272) 20%, transparent); color: var(--primary-text-color, #212121); }
+      .g-summe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0; font-size: 14px; } .g-gesamt { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; } .g-plus { color: var(--secondary-text-color); }
+      .g-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; cursor: pointer; color: var(--primary-text-color); background: color-mix(in srgb, var(--f, var(--primary-color)) 13%, var(--card-background-color, #fff)); border: 1px solid color-mix(in srgb, var(--f, var(--primary-color)) 40%, transparent); border-radius: 18px; padding: 5px 10px; }
+      .g-chip ha-icon { --mdc-icon-size: 18px; color: var(--f, var(--primary-color)); }
+      .g-bereich { background: color-mix(in srgb, var(--f, var(--primary-color)) 13%, var(--card-background-color, #fff)); border: 1px solid color-mix(in srgb, var(--f, var(--primary-color)) 40%, transparent); border-left: 6px solid var(--f, var(--primary-color)); border-radius: 12px; padding: 10px 12px; margin: 18px 0; }
+      .g-bereich > h3, .g-bereich > h4 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 8px; } .g-bereich > h3 ha-icon, .g-bereich > h4 ha-icon { --mdc-icon-size: 21px; color: var(--f, var(--primary-color)); flex: none; }
       .gruppe { margin: 14px 0 2px; padding: 0 4px 4px; font-size: 15px; color: var(--akzent); border-bottom: 1px solid var(--rand); } .zeile.abo { border-bottom: 1px solid var(--rand); } .abo .offen { display: inline-block; min-width: 14px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--akzent); color: var(--text-primary-color, #fff); font-size: 15px; line-height: 1.25; font-weight: 700; text-align: center; vertical-align: middle; } .abo .offen.null { min-width: 0; padding: 0 7px; background: var(--wash); color: var(--ink2); font-size: 13px; font-weight: 400; } .zeile.abo.hat-neue { background: color-mix(in srgb, var(--akzent) 12%, transparent); box-shadow: inset 4px 0 0 var(--akzent); padding-left: 12px; } .abo .z-text b { font-size: 15px; }
       .eine { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .rot { color: var(--rot); } .dreht { animation: dreht 1.1s linear infinite; } @keyframes dreht { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .dreht { animation: none; } }
       .folge.neu { background: color-mix(in srgb, var(--akzent) 14%, transparent); box-shadow: inset 4px 0 0 var(--akzent); } .neu .zeile { padding-left: 12px; } .neu .z-text b { font-weight: 700; } .marke { display: inline-block; background: var(--akzent); color: var(--text-primary-color, #fff); border-radius: 9px; padding: 1px 8px; margin-right: 6px; font-size: 11px; font-weight: 700; }
