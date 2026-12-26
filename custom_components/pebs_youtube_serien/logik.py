@@ -119,7 +119,8 @@ def reihenfolge_fuer(art: str, reihenfolge: str) -> str:
 
 
 AEHNLICH = 0.88  # so ähnlich müssen zwei Namen mindestens sein
-GEMEINSAM = 0.8  # so viel der kleineren Playlist muss auch in der größeren stehen
+GEMEINSAM = 0.8  # so viel der kleineren Playlist muss auch in der größeren stehen …
+GROESSE = 0.5  # … und so groß muss sie im Vergleich mindestens sein, sonst ist die größere nur eine Sammelliste
 
 
 def playlists_doppelt(playlists: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -127,39 +128,53 @@ def playlists_doppelt(playlists: list[dict[str, Any]]) -> list[dict[str, Any]]:
     namen = [norm(p["name"]) for p in playlists]
     ziffern = [re.sub(r"\D+", " ", p["name"]).split() for p in playlists]
     videos = [{v["id"] for v in p.get("videos") or [] if v["id"]} for p in playlists]
-    gruppe = list(range(len(playlists)))
-
-    def kopf(i: int) -> int:
-        while gruppe[i] != i:
-            i = gruppe[i]
-        return i
-
-    paare = []
+    nach_name, nach_inhalt = [], []
     for i, name in enumerate(namen):
         vergleich = SequenceMatcher(None, "", name, autojunk=False)
         for j in range(i):
-            grund = ""
             if name and name == namen[j]:
-                grund = "name"
+                nach_name.append((i, j, "name"))
             # „Teil 1“ und „Teil 2“ sind nicht doppelt
             elif min(len(name), len(namen[j])) >= 5 and ziffern[i] == ziffern[j]:
                 vergleich.set_seq1(namen[j])
                 if vergleich.real_quick_ratio() >= AEHNLICH and vergleich.quick_ratio() >= AEHNLICH \
                         and vergleich.ratio() >= AEHNLICH:
-                    grund = "aehnlich"
-            kleiner = min(len(videos[i]), len(videos[j]))
-            inhalt = kleiner >= 3 and len(videos[i] & videos[j]) >= GEMEINSAM * kleiner
-            if grund or inhalt:
-                paare.append((i, {g for g in (grund, "inhalt" if inhalt else "") if g}))
-                gruppe[kopf(i)] = kopf(j)
-    gruende: dict[int, set[str]] = {}
-    for i, g in paare:
-        gruende.setdefault(kopf(i), set()).update(g)
+                    nach_name.append((i, j, "aehnlich"))
+            klein, gross = sorted((len(videos[i]), len(videos[j])))
+            if klein >= 3 and klein >= GROESSE * gross and len(videos[i] & videos[j]) >= GEMEINSAM * klein:
+                nach_inhalt.append((i, j, "inhalt"))
+    # Getrennt gruppieren: Sonst zöge ein gemeinsamer Inhalt fremde Themen in eine Namensgruppe
+    gruppen = _gruppen(len(playlists), nach_name)
+    dabei = [set(g) for g, _ in gruppen]
+    gruppen += [(g, x) for g, x in _gruppen(len(playlists), nach_inhalt) if not any(set(g) <= d for d in dabei)]
     aus = []
-    for k, g in gruende.items():
-        drin = sorted((i for i in range(len(playlists)) if kopf(i) == k), key=lambda i: (-playlists[i]["anzahl"], namen[i]))
-        aus.append({"ids": [playlists[i]["id"] for i in drin], "gruende": [x for x in ("name", "aehnlich", "inhalt") if x in g]})
-    return sorted(aus, key=lambda x: next(namen[i] for i, p in enumerate(playlists) if p["id"] == x["ids"][0]))
+    for drin, gruende in gruppen:
+        if any(i in drin and j in drin for i, j, _ in nach_inhalt):
+            gruende = gruende | {"inhalt"}
+        drin = sorted(drin, key=lambda i: (-playlists[i]["anzahl"], namen[i]))
+        aus.append((namen[drin[0]], {"ids": [playlists[i]["id"] for i in drin],
+                                     "gruende": [x for x in ("name", "aehnlich", "inhalt") if x in gruende]}))
+    return [g for _, g in sorted(aus, key=lambda x: x[0])]
+
+
+def _gruppen(anzahl: int, paare: list[tuple[int, int, str]]) -> list[tuple[list[int], set[str]]]:
+    """Zusammenhängende Gruppen aus Paaren (i, j, Grund)."""
+    zeiger = list(range(anzahl))
+
+    def kopf(i: int) -> int:
+        while zeiger[i] != i:
+            i = zeiger[i]
+        return i
+
+    for i, j, _ in paare:
+        zeiger[kopf(i)] = kopf(j)
+    aus: dict[int, tuple[list[int], set[str]]] = {kopf(i): ([], set()) for i, _, _ in paare}
+    for i, _, grund in paare:
+        aus[kopf(i)][1].add(grund)
+    for i in range(anzahl):
+        if kopf(i) in aus:
+            aus[kopf(i)][0].append(i)
+    return list(aus.values())
 
 
 def fertig_ab(dauer: float) -> float:

@@ -31,6 +31,7 @@ from .const import (
     NAME,
     SIGNAL_NEU,
     SIGNAL_STELLE,
+    SPEICHER_AUFTRAEGE,
     SPEICHER_PLAYLISTS,
     SPEICHER_SCHLUESSEL,
     SPEICHER_VERSION,
@@ -38,6 +39,7 @@ from .const import (
     STATIC_URL,
     TEXTE_DATEI,
     WS_ABO,
+    WS_AENDERN,
     WS_DATEN,
     WS_KONTO,
     WS_LISTE,
@@ -48,6 +50,7 @@ from .const import (
     WS_SUCHE,
 )
 from .kern import SerienKern
+from .quellen import QuellenFehler
 from .texte import Beschreibungen
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
@@ -82,7 +85,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         hass.services.async_register(DOMAIN, name, _ausfuehren, schema=_DIENST_SCHEMA,
                                      supports_response=SupportsResponse.OPTIONAL)
     for befehl in (ws_daten, ws_serie, ws_liste, ws_suche, ws_abonnieren, ws_schluessel, ws_playlists, ws_playlist,
-                   ws_konto):
+                   ws_konto, ws_playlist_aendern):
         websocket_api.async_register_command(hass, befehl)
     return True
 
@@ -198,17 +201,36 @@ def ws_playlist(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
 @websocket_api.websocket_command({vol.Required("type"): WS_KONTO, vol.Required("aktion"): str,
                                   vol.Optional("client_id", default=""): str,
                                   vol.Optional("client_secret", default=""): str,
-                                  vol.Optional("adresse", default=""): str})
+                                  vol.Optional("adresse", default=""): str,
+                                  vol.Optional("schreiben", default=False): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_konto(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Google-Konto. Bewusst kein Dienst: Der Clientschlüssel soll nicht im Ereignisverlauf stehen."""
     if (kern := _kern_oder_fehler(hass, connection, msg)) is None:
         return
-    if fehler := await kern.async_konto(msg["aktion"], msg["client_id"], msg["client_secret"], msg["adresse"]):
+    if fehler := await kern.async_konto(msg["aktion"], msg["client_id"], msg["client_secret"], msg["adresse"],
+                                          msg["schreiben"]):
         connection.send_error(msg["id"], "konto", fehler)
         return
     connection.send_result(msg["id"], kern.playlists)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_AENDERN, vol.Required("aktion"): str, vol.Optional("ziel"): str, vol.Optional("quellen"): [str],
+    vol.Optional("name"): str, vol.Optional("loeschen"): bool, vol.Optional("playlist"): str, vol.Optional("sicherung"): str,
+    vol.Optional("auftrag"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_playlist_aendern(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if (kern := _kern_oder_fehler(hass, connection, msg)) is None:
+        return
+    try:
+        ergebnis = await kern.async_playlist_aendern(msg["aktion"], msg)
+    except QuellenFehler as err:
+        connection.send_error(msg["id"], "youtube", str(err))
+        return
+    connection.send_result(msg["id"], {"ergebnis": ergebnis, "playlists": kern.playlists})
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SerienConfigEntry) -> bool:
@@ -231,6 +253,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SerienConfigEntry) -> N
     await Store(hass, SPEICHER_VERSION, SPEICHER_SCHLUESSEL).async_remove()
     await Store(hass, SPEICHER_VERSION, SPEICHER_ZUGANG).async_remove()
     await Store(hass, SPEICHER_VERSION, SPEICHER_PLAYLISTS).async_remove()
+    await Store(hass, SPEICHER_VERSION, SPEICHER_AUFTRAEGE).async_remove()
     await hass.async_add_executor_job(Beschreibungen(hass.config.path(TEXTE_DATEI)).loeschen)
 
 

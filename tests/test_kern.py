@@ -679,7 +679,7 @@ def test_eigene_playlists(hass):
         await asyncio.gather(*k.entry.aufgaben)
         assert hass.netz.gesendet[-1][1]["code"] == "4/0Abc" and hass.netz.gesendet[-1][1]["client_id"] == kennung
         p = k.playlists
-        assert p["konto"] == {"verbunden": True, "eingetragen": True, "fehler": "", "anmelden": ""}
+        assert p["konto"] == {"verbunden": True, "eingetragen": True, "schreiben": False, "fehler": "", "anmelden": ""}
         assert len(p["liste"]) == 8 and "videos" not in p["liste"][0]
         assert [v["id"] for v in k.playlist_voll("P3")["videos"]] == [vid(4), vid(5), vid(6)]
         assert {tuple(g["ids"]): g["gruende"] for g in p["doppelt"]} == {
@@ -704,5 +704,110 @@ def test_eigene_playlists(hass):
         await k.async_konto("trennen")
         assert k.playlists["liste"] == [] and Store.ablage["pebs_youtube_serien.zugang"] == {"schluessel": "neu", "google": {}}
         assert "pebs_youtube_serien.playlists" not in Store.ablage
+
+    lauf(ablauf())
+
+
+def test_playlists_zusammenfuehren(hass, monkeypatch):
+    from conftest import YouTubeKonto
+    from custom_components.pebs_youtube_serien import aufraeumen
+    from custom_components.pebs_youtube_serien.quellen import QuellenFehler
+
+    async def sofort(sek):
+        UHR.vor(sek)
+
+    monkeypatch.setattr(aufraeumen, "asyncio", __import__("types").SimpleNamespace(sleep=sofort, Lock=asyncio.Lock))
+
+    async def ablauf():
+        yt = hass.netz.konto = YouTubeKonto(
+            A=("Heizung", ["a1", "a2"]), B=("++ Heizung", ["a2", "b1", "b1", "x1"]), C=("heizung", ["c1", "c2"]),
+            S=("** genial", [f"s{n}" for n in range(20)] + ["d1", "d2", "d3"]), D=("dire straits", ["d1", "d2", "d3"]),
+            E=("Dire  Straits", ["e1"]))
+        k = await bauen(hass)
+        k._konto.daten = {"client_id": "i", "client_secret": "g", "token": "t"}
+        hass.netz.google = [(200, {"access_token": "zugriff1", "expires_in": 10**7})]
+
+        async def tun(aktion, **d):
+            r = await k.async_playlist_aendern(aktion, d)
+            await asyncio.gather(*k.entry.aufgaben)
+            return r
+
+        assert await k.async_konto("holen") == ""
+        # Die Sammelliste ist nicht doppelt
+        assert [g["ids"] for g in k.playlists["doppelt"]] == [["D", "E"], ["B", "A", "C"]]
+        v = await tun("vorschau", ziel="A", quellen=["B", "C"])
+        assert [x["id"] for x in v["dazu"]] == ["b1", "c1", "c2"] and (v["schon"], v["verloren"], v["tage"]) == (1, 1, 1)
+        with pytest.raises(QuellenFehler, match="Schreibrecht"):
+            await tun("zusammenfuehren", ziel="A", quellen=["B", "C"], loeschen=True)
+        assert yt.aenderungen == []
+        k._konto.daten["schreiben"] = "ja"
+        await k._zugang_sichern()
+        for falsch in ({"ziel": "A", "quellen": ["A"]}, {"ziel": "A", "quellen": []}, {"ziel": "Q", "quellen": ["A"]}):
+            with pytest.raises(QuellenFehler):
+                await tun("zusammenfuehren", **falsch)
+
+        # Kontingent mittendrin leer: nichts gelöscht; Neustart; am nächsten Tag weiter, nichts doppelt
+        yt.punkte = 100
+        await tun("zusammenfuehren", ziel="A", quellen=["B", "C"], name="Heizung neu", loeschen=True)
+        a = k.playlists["auftraege"][0]
+        assert (a["stand"], a["offen"], a["gesamt"]) == ("wartet", 1, 3) and {"A", "B", "C"} <= set(yt.listen)
+        with pytest.raises(QuellenFehler, match="schon zusammengeführt"):
+            await tun("loeschen", playlist="B")
+        await k._auftraege()
+        assert len(yt.aenderungen) == 2
+        await k.async_stop()
+        k = await bauen(hass, False)
+        k._konto._zugriff = ("zugriff1", UHR.jetzt + kern_modul.timedelta(days=9))
+        yt.punkte = 10**6
+        yt.stoerung = [(503, "backendError")]
+        UHR.vor(86400)
+        await k._auftraege()
+        assert yt.listen["A"]["videos"] == ["a1", "a2", "b1", "c1", "c2"] and not {"B", "C"} & set(yt.listen)
+        assert yt.listen["A"]["title"] == "Heizung neu" and yt.listen["A"]["description"] == "Text A"
+        p = k.playlists
+        assert p["auftraege"][0]["stand"] == "fertig" and [s["name"] for s in p["sicherungen"]] == ["heizung", "++ Heizung"]
+        assert {x["id"]: x["anzahl"] for x in p["liste"]} == {"A": 5, "S": 23, "D": 3, "E": 1}
+        await tun("abbrechen", auftrag=p["auftraege"][0]["id"])
+
+        # Lässt sich ein Video nicht übernehmen, bleibt die Quelle stehen; ohne „löschen“ sowieso
+        yt.weg = {"e1"}
+        await tun("zusammenfuehren", ziel="D", quellen=["E"], loeschen=True)
+        a = k.playlists["auftraege"][0]
+        assert "E" in yt.listen and a["stand"] == "fertig" and "Dire" in a["fehler"]
+        yt.weg = set()
+        await tun("zusammenfuehren", ziel="D", quellen=["E"])
+        assert "E" in yt.listen and yt.listen["D"]["videos"][-1] == "e1"
+
+        # Aus der Sicherung neu anlegen, umbenennen, löschen, Gruppe ausblenden
+        s = next(s for s in k.playlists["sicherungen"] if s["name"] == "++ Heizung")
+        await tun("neu_anlegen", sicherung=s["id"])
+        neu = next(i for i in yt.listen if i.startswith("NEU"))
+        assert yt.listen[neu]["videos"] == ["a2", "b1"] and yt.listen[neu]["description"] == "Text B"
+        await tun("umbenennen", playlist=neu, name=" Alt  ")
+        assert yt.listen[neu]["title"] == "Alt" and yt.listen[neu]["description"] == "Text B"
+        await tun("loeschen", playlist=neu)
+        assert neu not in yt.listen and k.playlists["sicherungen"][0]["name"] == "Alt"
+        g = next(g for g in k.playlists["doppelt"] if set(g["ids"]) == {"D", "E"})
+        await tun("nicht_doppelt", quellen=g["ids"])
+        assert k.playlists["doppelt"] == [] and k.playlists["ausgeblendet"] == 1
+
+    lauf(ablauf())
+
+
+def test_schreibrecht(hass):
+    async def ablauf():
+        k = await bauen(hass)
+        k._konto.daten = {"client_id": "1.apps.googleusercontent.com", "client_secret": "g", "token": "t"}
+        await k.async_konto("verbinden", schreiben=True)
+        a = k._konto._anmeldung
+        assert "auth%2Fyoutube&" in a["adresse"]
+        ziel = f"http://127.0.0.1:43110/?code=1&state={a['merkmal']}"
+        lesen = {"access_token": "zugriff1", "refresh_token": "n", "expires_in": 3600,
+                 "scope": "https://www.googleapis.com/auth/youtube.readonly"}
+        hass.netz.google = [(200, lesen), (200, {**lesen, "scope": "https://www.googleapis.com/auth/youtube"})]
+        assert "nicht erlaubt" in await k.async_konto("abschliessen", adresse=ziel)
+        assert k.playlists["konto"]["verbunden"] and not k.playlists["konto"]["schreiben"]
+        assert await k.async_konto("abschliessen", adresse=ziel) == "" and k.playlists["konto"]["schreiben"]
+        await asyncio.gather(*k.entry.aufgaben)
 
     lauf(ablauf())

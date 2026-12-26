@@ -31,6 +31,9 @@ TEXTE = {
     "API_KEY_SERVICE_BLOCKED": "Der Schlüssel ist nicht für die „YouTube Data API v3“ freigegeben.",
     "quotaExceeded": "Das Tageskontingent des YouTube-Schlüssels ist aufgebraucht – morgen geht es weiter.",
     "ipRefererBlocked": "Der Schlüssel ist auf andere Adressen beschränkt.",
+    "videoNotFound": "Dieses Video gibt es nicht mehr.",
+    "insufficientPermissions": "Home Assistant darf bei YouTube nichts ändern. Bitte das Schreibrecht erlauben.",
+    "playlistContainsMaximumNumberOfVideos": "In eine Playlist passen höchstens 5000 Videos.",
     "playlistNotFound": "Playlist nicht gefunden oder privat.",
 }
 
@@ -55,18 +58,21 @@ class YouTube:
         self.beschreibungen: dict[str, str] = {}  # beim Holen der Folgen mitgelesen; der Kern leert sie
 
     async def _holen(self, teil: str, **parameter: Any) -> dict[str, Any]:
+        return await self._senden("GET", teil, parameter)
+
+    async def _senden(self, methode: str, teil: str, parameter: dict[str, Any], inhalt: dict[str, Any] | None = None
+                      ) -> dict[str, Any]:
         sitzung = async_get_clientsession(self._hass)
         kopf = {"Authorization": f"Bearer {await self._zugriff()}"} if self._zugriff else {"X-Goog-Api-Key": self._schluessel}
         try:
             # Schlüssel im Kopf statt in der Adresse, damit er in keinem Protokoll landet
-            async with sitzung.get(f"{API_URL}/{teil}", params={k: str(v) for k, v in parameter.items()},
-                                   headers=kopf,
-                                   timeout=aiohttp.ClientTimeout(total=25)) as antwort:
+            async with sitzung.request(methode, f"{API_URL}/{teil}", params={k: str(v) for k, v in parameter.items()},
+                                       headers=kopf, json=inhalt, timeout=aiohttp.ClientTimeout(total=25)) as antwort:
                 try:
                     daten = await antwort.json(content_type=None)
                 except ValueError:
                     daten = {}
-                if antwort.status != 200:
+                if antwort.status not in (200, 204):
                     raise _fehler(antwort.status, daten)
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise QuellenFehler(f"YouTube ist nicht erreichbar ({type(err).__name__}).") from err
@@ -142,6 +148,38 @@ class YouTube:
                 break
         return aus
 
+    async def playlist_kopf(self, playlist: str) -> dict[str, str] | None:
+        """Angaben zum Sichern und Umbenennen. None: gibt es nicht mehr."""
+        eintraege = (await self._holen("playlists", part="snippet,status", id=playlist)).get("items") or []
+        if not eintraege:
+            return None
+        kopf = eintraege[0].get("snippet") or {}
+        return {"name": str(kopf.get("title") or ""), "text": str(kopf.get("description") or ""),
+                "sprache": str(kopf.get("defaultLanguage") or ""),
+                "sicht": str((eintraege[0].get("status") or {}).get("privacyStatus") or "private")}
+
+    async def playlist_umbenennen(self, playlist: str, name: str) -> None:
+        if (alt := await self.playlist_kopf(playlist)) is None:
+            raise QuellenFehler(TEXTE["playlistNotFound"], "playlistNotFound")
+        # YouTube ersetzt alle Angaben: Was man nicht mitschickt, wäre danach leer
+        await self._senden("PUT", "playlists", {"part": "snippet"}, {"id": playlist, "snippet": _angaben({**alt, "name": name})})
+
+    async def playlist_anlegen(self, angaben: dict[str, Any]) -> str:
+        daten = await self._senden("POST", "playlists", {"part": "snippet,status"},
+                                   {"snippet": _angaben(angaben), "status": {"privacyStatus": angaben["sicht"]}})
+        return str(daten["id"])
+
+    async def playlist_loeschen(self, playlist: str) -> None:
+        try:
+            await self._senden("DELETE", "playlists", {"id": playlist})
+        except QuellenFehler as err:
+            if err.grund != "playlistNotFound":
+                raise
+
+    async def video_einfuegen(self, playlist: str, video: str) -> None:
+        await self._senden("POST", "playlistItems", {"part": "snippet"}, {
+            "snippet": {"playlistId": playlist, "resourceId": {"kind": "youtube#video", "videoId": video}}})
+
     async def _liste(self, playlist: str, bekannt: set[str] | None = None) -> list[str]:
         """Video-Kennungen der Liste. Mit ``bekannt`` nur bis zur ersten Seite, auf der ein bekanntes Video steht."""
         ids: list[str] = []
@@ -200,6 +238,10 @@ class YouTube:
         self.beschreibungen |= dict.fromkeys(ids, "")
         self._beschreibungen_lesen(await self._holen("videos", part="snippet", id=",".join(ids), hl="de",
                                                      maxResults=50))
+
+
+def _angaben(a: dict[str, Any]) -> dict[str, str]:
+    return {"title": a["name"], "description": a["text"], **({"defaultLanguage": a["sprache"]} if a["sprache"] else {})}
 
 
 def _bild(kopf: dict[str, Any]) -> str:

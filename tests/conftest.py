@@ -142,6 +142,7 @@ class Netz:
     def __init__(self):
         self.abrufe = []
         self.schluessel_ok = True
+        self.konto = None
         self.google = []  # vorbereitete Antworten von Google: (Status, Daten)
         self.gesendet = []
 
@@ -161,6 +162,12 @@ class Netz:
                 return dict(daten)
 
         return Antwort()
+
+    def request(self, methode, url, params, headers, json, timeout):
+        if self.konto and "Authorization" in headers:
+            return self.konto.antwort(methode, url.rsplit("/", 1)[1], params, json)
+        assert methode == "GET" and json is None
+        return self.get(url, params, headers, timeout)
 
     def get(self, url, params, headers, timeout):
         teil = url.rsplit("/", 1)[1]
@@ -203,6 +210,69 @@ class Netz:
         elif teil == "videos":
             a.daten = {"items": [video(int(i[-3:])) for i in params["id"].split(",")]}
         return a
+
+
+class YouTubeKonto:
+    """Ein Google-Konto mit änderbaren Playlists."""
+
+    def __init__(self, **playlists):
+        self.listen = {k: {"title": n, "description": f"Text {k}", "videos": list(v)} for k, (n, v) in playlists.items()}
+        self.weg = set()  # Videos, die YouTube nicht mehr annimmt
+        self.punkte = 10**6
+        self.stoerung = []  # so antworten die nächsten Änderungen
+        self.aenderungen = []
+
+    def antwort(self, methode, teil, params, inhalt):
+        status, daten = self._tun(methode, teil, params, inhalt)
+
+        class Antwort:
+            async def __aenter__(self):
+                self.status = status
+                return self
+
+            async def __aexit__(self, *_):
+                return None
+
+            async def json(self, content_type=None):
+                return daten
+
+        return Antwort()
+
+    def _tun(self, methode, teil, params, inhalt):
+        def fehler(status, grund):
+            return status, {"error": {"errors": [{"reason": grund}]}}
+
+        def eintrag(k):
+            p = self.listen[k]
+            return {"id": k, "snippet": {"title": p["title"], "description": p["description"]},
+                    "contentDetails": {"itemCount": len(p["videos"])}, "status": {"privacyStatus": "private"}}
+
+        if methode == "GET" and teil == "playlists":
+            return 200, {"items": [eintrag(k) for k in ([params["id"]] if "id" in params else self.listen) if k in self.listen]}
+        if methode == "GET":
+            if params["playlistId"] not in self.listen:
+                return fehler(404, "playlistNotFound")
+            return 200, {"items": [{"snippet": {"title": f"T{n}", "resourceId": {"videoId": n},
+                                                **({} if n.startswith("x") else {"videoOwnerChannelTitle": "K"})}}
+                                   for n in self.listen[params["playlistId"]]["videos"]]}
+        if self.stoerung:
+            return fehler(*self.stoerung.pop(0))
+        if self.punkte < 50:
+            return fehler(403, "quotaExceeded")
+        self.punkte -= 50
+        self.aenderungen.append((methode, teil, params, inhalt))
+        if teil == "playlistItems":
+            s = inhalt["snippet"]
+            if s["resourceId"]["videoId"] in self.weg:
+                return fehler(404, "videoNotFound")
+            self.listen[s["playlistId"]]["videos"].append(s["resourceId"]["videoId"])
+            return 200, {}
+        if methode == "DELETE":
+            del self.listen[params["id"]]
+            return 204, None
+        k = inhalt.get("id") or f"NEU{len(self.listen)}"
+        self.listen.setdefault(k, {"videos": []}).update(inhalt["snippet"])
+        return 200, {"id": k}
 
 
 def _eigene(*playlists):

@@ -62,6 +62,7 @@ from .const import (
     TEXTE_START_SEKUNDEN,
     WIEDERHOLEN_MINUTEN,
 )
+from .aufraeumen import Aufraeumen
 from .konto import Konto
 from .quellen import QuellenFehler, YouTube
 from .texte import Beschreibungen
@@ -91,6 +92,8 @@ class SerienKern:
         self._playlist_ablage: Store[dict[str, Any]] = Store(hass, SPEICHER_VERSION, SPEICHER_PLAYLISTS, private=True)
         self._playlists: dict[str, Any] = {"am": "", "liste": [], "doppelt": [], "fehler": ""}
         self._playlists_holt = False
+        self._aufraeumen = Aufraeumen(hass, lambda: YouTube(hass, zugriff=self._konto.zugriff), lambda: self._playlists,
+                                      self._playlists_geaendert, lambda: async_dispatcher_send(hass, SIGNAL_NEU))
         self._texte = Beschreibungen(hass.config.path(TEXTE_DATEI))
         self._texte_holt = False
         self._sitzung: logik.Sitzung | None = None
@@ -126,6 +129,9 @@ class SerienKern:
         self._konto.daten = dict(zugang.get("google") or {})
         if self._konto.daten:  # auch mit abgelaufener Anmeldung den letzten Stand zeigen
             self._playlists.update(await self._playlist_ablage.async_load() or {})
+            await self._aufraeumen.laden()
+            # Neu berechnen: Die Regeln können sich mit einer neuen Version geändert haben
+            self._playlists["doppelt"] = await self.hass.async_add_executor_job(logik.playlists_doppelt, self._playlists["liste"])
 
     async def _zugang_sichern(self) -> None:
         await self._zugang.async_save({"schluessel": self._schluessel, "google": self._konto.daten})
@@ -136,6 +142,7 @@ class SerienKern:
         self._ab.append(async_track_time_interval(self.hass, self._regelmaessig, timedelta(minutes=1)))
         self.entry.async_create_background_task(self.hass, self._regelmaessig(), "pebs_youtube_serien_start")
         self._ab.append(async_track_time_interval(self.hass, self._playlists_faellig, timedelta(hours=1)))
+        self._ab.append(async_track_time_interval(self.hass, self._auftraege, timedelta(minutes=5)))
         self._ab.append(async_track_time_interval(self.hass, self._texte_nachholen, timedelta(minutes=30)))
         self.entry.async_create_background_task(self.hass, self._texte_nachholen(warten=TEXTE_START_SEKUNDEN),
                                                 "pebs_youtube_serien_texte")
@@ -1023,9 +1030,9 @@ class SerienKern:
 
     @property
     def playlists(self) -> dict[str, Any]:
-        p = self._playlists
-        return {"konto": self._konto.ansicht, "holt": self._playlists_holt, "am": p["am"], "fehler": p["fehler"],
-                "doppelt": p["doppelt"], "liste": [{k: v for k, v in x.items() if k != "videos"} for x in p["liste"]]}
+        p, keine = self._playlists, self._aufraeumen.daten["keine"]
+        return {**self._aufraeumen.ansicht, "konto": self._konto.ansicht, "holt": self._playlists_holt, "am": p["am"], "fehler": p["fehler"],
+                "doppelt": [g for g in p["doppelt"] if "|".join(sorted(g["ids"])) not in keine], "liste": [{k: v for k, v in x.items() if k != "videos"} for x in p["liste"]]}
 
     def playlist_voll(self, kennung: str) -> dict[str, Any]:
         for p in self._playlists["liste"]:
@@ -1033,12 +1040,12 @@ class SerienKern:
                 return p
         raise ServiceValidationError("Diese Playlist gibt es nicht mehr.")
 
-    async def async_konto(self, aktion: str, client_id: str = "", client_secret: str = "", adresse: str = ""
-                          ) -> str:
+    async def async_konto(self, aktion: str, client_id: str = "", client_secret: str = "", adresse: str = "",
+                          schreiben: bool = False) -> str:
         """Verbinden, Playlists holen, Verbinden abbrechen oder trennen. Gibt einen Fehlertext zurück."""
         if aktion == "verbinden":
             try:
-                self._konto.beginnen(client_id, client_secret)
+                self._konto.beginnen(client_id, client_secret, schreiben)
             except QuellenFehler as err:
                 return str(err)
         elif aktion == "abschliessen":
@@ -1053,12 +1060,34 @@ class SerienKern:
         elif aktion == "trennen":
             self._playlists = {"am": "", "liste": [], "doppelt": [], "fehler": ""}
             await self._playlist_ablage.async_remove()
+            await self._aufraeumen.vergessen()
             await self._konto.trennen()
         elif aktion == "holen":
             return await self._playlists_holen()
         else:
             return "Aktion: verbinden, abschliessen, abbrechen, trennen oder holen."
         return ""
+
+    async def async_playlist_aendern(self, aktion: str, d: dict[str, Any]) -> dict[str, Any]:
+        """Playlists bei YouTube ändern. Wirft QuellenFehler mit einem Text für die Karte."""
+        if not self._konto.schreiben and aktion not in ("vorschau", "abbrechen", "nicht_doppelt", "wieder_zeigen"):
+            raise QuellenFehler("Home Assistant darf bei YouTube nichts ändern. Bitte das Schreibrecht erlauben.")
+        if self._playlists_holt and aktion in ("umbenennen", "loeschen", "zusammenfuehren"):
+            raise QuellenFehler("Die Playlists werden gerade geholt. Bitte gleich noch einmal.")
+        ergebnis = await self._aufraeumen.ausfuehren(aktion, d)
+        if aktion in ("zusammenfuehren", "neu_anlegen", "nochmal"):
+            self.entry.async_create_background_task(self.hass, self._auftraege(), "pebs_youtube_serien_auftraege")
+        return ergebnis
+
+    async def _auftraege(self, _jetzt: datetime | None = None) -> None:
+        if self._konto.schreiben and not self._playlists_holt:
+            await self._aufraeumen.arbeiten()
+
+    async def _playlists_geaendert(self) -> None:
+        liste = self._playlists["liste"]
+        self._playlists["doppelt"] = await self.hass.async_add_executor_job(logik.playlists_doppelt, liste)
+        await self._playlist_ablage.async_save(self._playlists)
+        async_dispatcher_send(self.hass, SIGNAL_NEU)
 
     async def _playlists_faellig(self, _jetzt: datetime | None = None) -> None:
         grenze = (dt_util.utcnow() - timedelta(hours=PLAYLISTS_STUNDEN)).isoformat(timespec="seconds")
@@ -1069,6 +1098,8 @@ class SerienKern:
         """Alle Playlists mit ihren Videos. Bei einem Fehler bleibt der alte Stand."""
         if self._playlists_holt:
             return ""
+        if self._aufraeumen.arbeitet:
+            return "Es werden gerade Playlists zusammengeführt. Danach ist die Anzeige von selbst aktuell."
         self._playlists_holt = True
         async_dispatcher_send(self.hass, SIGNAL_NEU)
         fehler = ""

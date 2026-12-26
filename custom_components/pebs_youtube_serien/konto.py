@@ -1,4 +1,4 @@
-"""Anmeldung am eigenen Google-Konto (Client-Typ „Desktopanwendung“) – nur mit Leserecht für YouTube.
+"""Anmeldung am eigenen Google-Konto (Client-Typ „Desktopanwendung“) – mit Leserecht für YouTube, auf Wunsch mit Schreibrecht.
 
 Nach dem Erlauben landet der Browser auf einer leeren Seite; deren Adresse mit dem einmaligen Code kommt in die Karte.
 
@@ -22,7 +22,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from .const import GOOGLE_ANMELDEN, GOOGLE_RECHT, GOOGLE_URL, GOOGLE_ZURUECK
+from .const import GOOGLE_ANMELDEN, GOOGLE_RECHT, GOOGLE_SCHREIBEN, GOOGLE_URL, GOOGLE_ZURUECK
 from .quellen import QuellenFehler
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ class Konto:
         self._hass = hass
         self._sichern = sichern
         self._melden = melden
-        self.daten: dict[str, str] = {}  # client_id, client_secret, token
+        self.daten: dict[str, str] = {}  # client_id, client_secret, token, schreiben
         self._zugriff = ("", dt_util.utcnow())  # Zugriffstoken und wie lange es gilt
         self._sperre = asyncio.Lock()
         self._anmeldung: dict[str, str] | None = None  # begonnen, aber noch nicht abgeschlossen
@@ -51,8 +51,13 @@ class Konto:
         return bool(self.daten.get("token"))
 
     @property
+    def schreiben(self) -> bool:
+        return self.verbunden and bool(self.daten.get("schreiben"))
+
+    @property
     def ansicht(self) -> dict[str, Any]:
-        return {"verbunden": self.verbunden, "eingetragen": bool(self.daten.get("client_id")), "fehler": self._fehler,
+        return {"verbunden": self.verbunden, "eingetragen": bool(self.daten.get("client_id")),
+                "schreiben": self.schreiben, "fehler": self._fehler,
                 "anmelden": self._anmeldung["adresse"] if self._anmeldung else ""}
 
     async def _senden(self, teil: str, **felder: str) -> dict[str, Any]:
@@ -75,7 +80,7 @@ class Konto:
     def _text(fehler: str) -> str:
         return TEXTE.get(fehler, f"Google meldet einen Fehler ({fehler}).")
 
-    def beginnen(self, client_id: str, client_secret: str) -> None:
+    def beginnen(self, client_id: str, client_secret: str, schreiben: bool = False) -> None:
         """Link zur Anmeldung vorbereiten. Ohne Angaben gelten die gespeicherten."""
         kennung = client_id.strip() or self.daten.get("client_id", "")
         geheim = client_secret.strip() or ("" if client_id.strip() else self.daten.get("client_secret", ""))
@@ -83,15 +88,16 @@ class Konto:
             raise QuellenFehler("Bitte Client-ID und Clientschlüssel eintragen.")
         if not kennung.endswith(".apps.googleusercontent.com"):
             raise QuellenFehler("Die Client-ID endet auf „.apps.googleusercontent.com“. Sind die Felder vertauscht?")
+        recht = GOOGLE_SCHREIBEN if schreiben or self.daten.get("schreiben") else GOOGLE_RECHT
         merkmal, pruefer = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
         probe = base64.urlsafe_b64encode(hashlib.sha256(pruefer.encode()).digest()).rstrip(b"=").decode()
         adresse = f"{GOOGLE_ANMELDEN}?" + urlencode({
-            "client_id": kennung, "redirect_uri": GOOGLE_ZURUECK, "response_type": "code", "scope": GOOGLE_RECHT,
+            "client_id": kennung, "redirect_uri": GOOGLE_ZURUECK, "response_type": "code", "scope": recht,
             "access_type": "offline", "prompt": "consent", "state": merkmal, "code_challenge": probe,
             "code_challenge_method": "S256"})
         self._fehler = ""
         self._anmeldung = {"client_id": kennung, "client_secret": geheim, "merkmal": merkmal, "pruefer": pruefer,
-                           "adresse": adresse}
+                           "adresse": adresse, "recht": recht}
         self._melden()
 
     async def abschliessen(self, adresse: str) -> None:
@@ -115,12 +121,13 @@ class Konto:
         if fehler := str(d.get("error") or ""):
             raise QuellenFehler("Der Code ist abgelaufen oder schon benutzt. Bitte den Link noch einmal öffnen."
                                 if fehler == "invalid_grant" else self._text(fehler))
-        if GOOGLE_RECHT not in str(d.get("scope") or GOOGLE_RECHT).split():
-            raise QuellenFehler("Der Lesezugriff auf YouTube wurde nicht erlaubt. Bitte den Link noch einmal öffnen und "
+        if a["recht"] not in str(d.get("scope") or a["recht"]).split():
+            raise QuellenFehler("Der Zugriff auf YouTube wurde nicht erlaubt. Bitte den Link noch einmal öffnen und "
                                 "den Haken bei YouTube setzen.")
         if not d.get("refresh_token"):
             raise QuellenFehler("Google hat keinen dauerhaften Zugriff geschickt. Bitte den Link noch einmal öffnen.")
-        self.daten = {"client_id": a["client_id"], "client_secret": a["client_secret"], "token": str(d["refresh_token"])}
+        self.daten = {"client_id": a["client_id"], "client_secret": a["client_secret"], "token": str(d["refresh_token"]),
+                      "schreiben": "ja" if a["recht"] == GOOGLE_SCHREIBEN else ""}
         self._anmeldung = None
         self._merken(d)
         await self._sichern()
