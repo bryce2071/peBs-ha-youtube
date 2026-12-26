@@ -218,6 +218,7 @@ class YouTubeKonto:
     def __init__(self, **playlists):
         self.listen = {k: {"title": n, "description": f"Text {k}", "videos": list(v)} for k, (n, v) in playlists.items()}
         self.weg = set()  # Videos, die YouTube nicht mehr annimmt
+        self.eintraege = []  # herausgenommene Einträge
         self.doch_da = set()  # ohne Kanal gemeldet, einzeln aber noch bekannt
         self.punkte = 10**6
         self.stoerung = []  # so antworten die nächsten Änderungen
@@ -255,9 +256,9 @@ class YouTubeKonto:
         if methode == "GET":
             if params["playlistId"] not in self.listen:
                 return fehler(404, "playlistNotFound")
-            return 200, {"items": [{"id": f"{params['playlistId']}:{n}", "snippet": {"title": f"T{n}", "resourceId": {"videoId": n},
+            return 200, {"items": [{"id": f"{params['playlistId']}:{n}:{i}", "snippet": {"title": f"T{n}", "resourceId": {"videoId": n},
                                                 **({} if n.startswith("x") else {"videoOwnerChannelTitle": "K"})}}
-                                   for n in self.listen[params["playlistId"]]["videos"]]}
+                                   for i, n in enumerate(self.listen[params["playlistId"]]["videos"])]}
         if self.stoerung:
             return fehler(*self.stoerung.pop(0))
         if self.punkte < 50:
@@ -265,7 +266,8 @@ class YouTubeKonto:
         self.punkte -= 50
         self.aenderungen.append((methode, teil, params, inhalt))
         if teil == "playlistItems" and methode == "DELETE":
-            k, n = params["id"].split(":")
+            k, n, i = params["id"].split(":")
+            self.eintraege.append(params["id"])
             if n not in self.listen.get(k, {"videos": []})["videos"]:
                 return fehler(404, "playlistItemNotFound")
             self.listen[k]["videos"].remove(n)

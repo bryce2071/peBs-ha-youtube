@@ -1039,7 +1039,7 @@ class SerienKern:
     def playlist_voll(self, kennung: str) -> dict[str, Any]:
         for p in self._playlists["liste"]:
             if p["id"] == kennung:
-                return p
+                return {**p, "geht": self._aufraeumen.geht(kennung)}
         raise ServiceValidationError("Diese Playlist gibt es nicht mehr.")
 
     async def async_konto(self, aktion: str, client_id: str = "", client_secret: str = "", adresse: str = "",
@@ -1074,10 +1074,11 @@ class SerienKern:
         """Playlists bei YouTube ändern. Wirft QuellenFehler mit einem Text für die Karte."""
         if not self._konto.schreiben and aktion not in ("vorschau", "abbrechen", "nicht_doppelt", "wieder_zeigen"):
             raise QuellenFehler("Home Assistant darf bei YouTube nichts ändern. Bitte das Schreibrecht erlauben.")
-        if self._playlists_holt and aktion in ("umbenennen", "loeschen", "zusammenfuehren", "mehrere_loeschen", "entruempeln"):
+        if self._playlists_holt and aktion in ("umbenennen", "loeschen", "zusammenfuehren", "mehrere_loeschen", "entruempeln",
+                                               "videos_entfernen"):
             raise QuellenFehler("Die Playlists werden gerade geholt. Bitte gleich noch einmal.")
         ergebnis = await self._aufraeumen.ausfuehren(aktion, d)
-        if aktion in ("zusammenfuehren", "mehrere_loeschen", "entruempeln", "neu_anlegen", "nochmal"):
+        if aktion in ("zusammenfuehren", "mehrere_loeschen", "entruempeln", "videos_entfernen", "neu_anlegen", "nochmal"):
             self.entry.async_create_background_task(self.hass, self._auftraege(), "pebs_youtube_serien_auftraege")
         return ergebnis
 

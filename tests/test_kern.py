@@ -874,6 +874,62 @@ def test_playlists_mehrere_loeschen_und_entruempeln(hass, monkeypatch):
     lauf(ablauf())
 
 
+def test_videos_entfernen(hass, monkeypatch):
+    from conftest import YouTubeKonto
+    from custom_components.pebs_youtube_serien import aufraeumen
+    from custom_components.pebs_youtube_serien.quellen import QuellenFehler
+
+    async def sofort(sek):
+        UHR.vor(sek)
+
+    monkeypatch.setattr(aufraeumen, "asyncio", __import__("types").SimpleNamespace(sleep=sofort, Lock=asyncio.Lock))
+
+    async def ablauf():
+        yt = hass.netz.konto = YouTubeKonto(A=("Eins", ["a1", "a2", "a1", "x1", "a3", "a1"]), B=("Zwei", ["b1", "b2"]))
+        k = await bauen(hass)
+        k._konto.daten = {"client_id": "i", "client_secret": "g", "token": "t", "schreiben": "ja"}
+        await k._zugang_sichern()
+        hass.netz.google = [(200, {"access_token": "zugriff1", "expires_in": 10**7})]
+
+        async def tun(aktion, **d):
+            await k.async_playlist_aendern(aktion, d)
+            await asyncio.gather(*k.entry.aufgaben)
+
+        assert await k.async_konto("holen") == ""
+        for falsch, text in (([], "mindestens ein"), (["a1#3"], "geändert"), (["a1#0", "q#0"], "geändert")):
+            with pytest.raises(QuellenFehler, match=text):
+                await tun("videos_entfernen", playlist="A", videos=falsch)
+
+        # Kontingent mittendrin leer: Rest vorgemerkt, weitere lassen sich dazunehmen, dieselben nicht
+        yt.punkte = 50
+        await tun("videos_entfernen", playlist="A", videos=["a1#0", "a1#1", "x1#0"])
+        p = k.playlist_voll("A")
+        assert [v["id"] for v in p["videos"]] == ["a2", "a1", "x1", "a3", "a1"] and p["geht"] == ["a1#0", "x1#0"]
+        with pytest.raises(QuellenFehler, match="geändert"):
+            await tun("videos_entfernen", playlist="A", videos=["x1#0"])
+        await tun("videos_entfernen", playlist="A", videos=["a3#0"])
+        assert k.playlist_voll("A")["geht"] == ["a1#0", "x1#0", "a3#0"]
+        await k.async_stop()
+        k = await bauen(hass, False)
+        k._konto._zugriff = ("zugriff1", UHR.jetzt + kern_modul.timedelta(days=9))
+        yt.punkte = 10**6
+        UHR.vor(86400)
+        await k._auftraege()
+        assert [a["stand"] for a in k.playlists["auftraege"]] == ["fertig", "fertig"]
+        assert yt.eintraege[:3] == ["A:a1:0", "A:a1:2", "A:x1:3"]  # genau die angehakten Exemplare
+        assert sorted(yt.listen["A"]["videos"]) == ["a1", "a2"] and yt.listen["B"]["videos"] == ["b1", "b2"]
+        p = k.playlist_voll("A")
+        assert [v["id"] for v in p["videos"]] == ["a2", "a1"] and p["geht"] == [] and p["anzahl"] == 2
+
+        # Wird die Playlist gerade zusammengeführt, bleibt sie unangetastet
+        yt.punkte = 0
+        await tun("zusammenfuehren", ziel="B", quellen=["A"], loeschen=True)
+        with pytest.raises(QuellenFehler, match="zusammengeführt"):
+            await tun("videos_entfernen", playlist="A", videos=["a2#0"])
+
+    lauf(ablauf())
+
+
 def test_schreibrecht(hass):
     async def ablauf():
         k = await bauen(hass)

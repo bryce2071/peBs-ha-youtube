@@ -219,7 +219,8 @@ async def ws_konto(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 @websocket_api.websocket_command({
     vol.Required("type"): WS_AENDERN, vol.Required("aktion"): str, vol.Optional("ziel"): str, vol.Optional("quellen"): [str],
     vol.Optional("name"): str, vol.Optional("loeschen"): bool, vol.Optional("playlist"): str, vol.Optional("sicherung"): str,
-    vol.Optional("auftrag"): str})
+    vol.Optional("auftrag"): str,
+    vol.Optional("videos"): [str]})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_playlist_aendern(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:

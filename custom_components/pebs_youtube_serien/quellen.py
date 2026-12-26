@@ -133,11 +133,11 @@ class YouTube:
 
     async def playlist_videos(self, playlist: str) -> list[dict[str, Any]]:
         """Videos einer Playlist in ihrer Reihenfolge, auch doppelte. ``da``: noch abspielbar."""
-        return [{k: v for k, v in e.items() if k != "eintrag"} for e in await self._eintraege(playlist)]
+        return [{k: v for k, v in e.items() if k != "eintrag"} for e in await self.playlist_eintraege(playlist)]
 
     async def playlist_verschwundene(self, playlist: str) -> tuple[list[dict[str, str]], int]:
         """Einträge gelöschter und privater Videos: (die es sicher nicht mehr gibt, Zahl der doch noch vorhandenen)."""
-        weg = [{"id": e["id"], "eintrag": e["eintrag"]} for e in await self._eintraege(playlist) if not e["da"]]
+        weg = [{"id": e["id"], "eintrag": e["eintrag"]} for e in await self.playlist_eintraege(playlist) if not e["da"]]
         ids = list(dict.fromkeys(e["id"] for e in weg if e["id"]))
         gibt_es: set[str] = set()
         for i in range(0, len(ids), 50):  # Gegenprobe: Was YouTube noch einzeln kennt, bleibt drin
@@ -153,7 +153,8 @@ class YouTube:
             if err.grund not in ("playlistItemNotFound", "404"):  # schon weg
                 raise
 
-    async def _eintraege(self, playlist: str) -> list[dict[str, Any]]:
+    async def playlist_eintraege(self, playlist: str) -> list[dict[str, Any]]:
+        """Wie ``playlist_videos``, dazu ``eintrag``: die Kennung zum Herausnehmen."""
         aus: list[dict[str, Any]] = []
         seite = ""
         for _ in range(MAX_SEITEN):

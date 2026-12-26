@@ -7,6 +7,7 @@ eine Playlist erst, wenn alle ihre Videos nachweislich in der Zielplaylist stehe
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timedelta
 import logging
@@ -77,9 +78,14 @@ class Aufraeumen:
                 return p
         raise QuellenFehler("Diese Playlist gibt es nicht mehr. Bitte aktualisieren.")
 
+    def geht(self, liste: str) -> list[str]:
+        """Videos, die schon zum Entfernen vorgemerkt sind, als „Kennung#das wievielte Mal in der Playlist“."""
+        return [f"{x['id']}#{x['nr']}" for a in self.daten["auftraege"] if a["art"] == "videos" and a["stand"] != "fertig"
+                for x in a["offen"] if x["liste"] == liste]
+
     def _frei(self, ids: list[str]) -> None:
         for a in self.daten["auftraege"]:
-            if a["stand"] != "fertig" and a["art"] != "raus" and {a["ziel"], *a["quellen"]} & set(ids):
+            if a["stand"] != "fertig" and a["art"] not in ("raus", "videos") and {a["ziel"], *a["quellen"]} & set(ids):
                 raise QuellenFehler("Eine dieser Playlists wird gerade schon zusammengeführt oder gelöscht.")
 
     @staticmethod
@@ -149,6 +155,20 @@ class Aufraeumen:
             await self._auftrag("raus", alle[0]["name"] if len(alle) == 1 else f"{len(alle)} Playlists",
                                 quellen=[p["id"] for p in alle], behalten=0,
                                 offen=[{"id": v["id"], "liste": p["id"]} for p in alle for v in p["videos"] if not v["da"]])
+        elif aktion == "videos_entfernen":
+            p = self._playlist(d.get("playlist"))
+            self._frei([p["id"]])
+            wahl = set(d.get("videos") or [])
+            if not wahl:
+                raise QuellenFehler("Bitte mindestens ein Video auswählen.")
+            offen, zahl = [], Counter()
+            for v in p.get("videos") or []:
+                if f"{v['id']}#{zahl[v['id']]}" in wahl:
+                    offen.append({"id": v["id"], "nr": zahl[v["id"]], "liste": p["id"], "eintrag": ""})
+                zahl[v["id"]] += 1
+            if len(offen) != len(wahl) or wahl & set(self.geht(p["id"])):
+                raise QuellenFehler("Die Playlist hat sich inzwischen geändert. Bitte noch einmal auswählen.")
+            await self._auftrag("videos", p["name"], quellen=[p["id"]], offen=offen)
         elif aktion == "neu_anlegen":
             s = next((s for s in self.daten["sicherungen"] if s["id"] == d.get("sicherung")), None)
             if s is None:
@@ -249,8 +269,14 @@ class Aufraeumen:
     async def _einer(self, a: dict[str, Any]) -> None:
         a.update(stand="laeuft", fehler="", weiter_ab="")
         youtube = self._youtube()
-        if a["art"] in ("loeschen", "raus"):
-            await (self._mehrere_loeschen(a) if a["art"] == "loeschen" else self._entruempeln(a, youtube))
+        if a["art"] == "loeschen":
+            await self._mehrere_loeschen(a)
+            return
+        if a["art"] == "raus":
+            await self._entruempeln(a, youtube)
+            return
+        if a["art"] == "videos":
+            await self._videos_entfernen(a, youtube)
             return
         if a["art"] == "neu" and not a["ziel"]:
             s = next((s for s in self.daten["sicherungen"] if s["id"] == a["sicherung"]), None)
@@ -314,6 +340,50 @@ class Aufraeumen:
         finally:
             await self._geaendert()
         await self._sichern()
+
+    async def _videos_entfernen(self, a: dict[str, Any], youtube: YouTube) -> None:
+        """Angehakte Videos. Die Einträge werden nur einmal bestimmt, damit nach einer Pause kein zweites Exemplar geht."""
+        liste = a["quellen"][0]
+        try:
+            if not a["bereit"]:
+                je: dict[str, list[str]] = {}
+                try:
+                    for e in await youtube.playlist_eintraege(liste):
+                        je.setdefault(e["id"], []).append(e["eintrag"])
+                except QuellenFehler as err:
+                    if err.grund != "playlistNotFound":
+                        raise
+                for x in a["offen"]:
+                    da = je.get(x["id"], [])
+                    x["eintrag"] = da[x["nr"]] if x["nr"] < len(da) else ""
+                a["bereit"] = True
+                await self._sichern()
+            while a["offen"] and self._gilt(a):
+                x = a["offen"][0]
+                if x["eintrag"]:  # leer: inzwischen schon weg
+                    await youtube.eintrag_loeschen(x["eintrag"])
+                a["offen"].pop(0)
+                self._exemplar_heraus(liste, x["id"], x["nr"])
+                a["versuche"] = 0
+                await self._sichern()
+                await asyncio.sleep(PAUSE)
+            if not a["offen"]:
+                a["stand"] = "fertig"
+        finally:
+            await self._geaendert()
+        await self._sichern()
+
+    def _exemplar_heraus(self, liste: str, video: str, nr: int) -> None:
+        for p in self._stand()["liste"]:
+            if p["id"] == liste:
+                stellen = [i for i, v in enumerate(p["videos"]) if v["id"] == video]
+                if nr < len(stellen):
+                    del p["videos"][stellen[nr]]
+                    p["anzahl"] = len(p["videos"])
+        for a in self.daten["auftraege"]:  # spätere Exemplare desselben Videos rücken auf
+            for x in a["offen"] if a["art"] == "videos" else []:
+                if x["liste"] == liste and x["id"] == video and x["nr"] > nr:
+                    x["nr"] -= 1
 
     async def _entruempeln(self, a: dict[str, Any], youtube: YouTube) -> None:
         """Playlist für Playlist frisch lesen und nur herausnehmen, was YouTube wirklich nicht mehr hat."""
