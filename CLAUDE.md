@@ -40,6 +40,12 @@
 
 ## Funktionen und Versionen
 
+- 1.0 (24.12.2026) Grundgerüst: aus einem Link (Kanal, Playlist oder Video; bei einem Video beginnt die Serie dort) die Folgenliste, Start am TV, Weiterschauen. Gesehen ist eine Folge, wenn höchstens 5 % übrig sind (`fertig_ab`, mindestens 20 s, höchstens 90 s). Die Stelle wird alle `TAKT_SEKUNDEN` gespeichert; meldet der TV keine, wird sie aus der Laufzeit geschätzt und mit „ca.“ gezeigt.
+- 1.0 Fernseher (`_tv`): ohne Einstellung der einzige aus „Android TV Remote“ zum Starten und der gleichnamige aus „Google Cast“ zum Lesen der Stelle. Mit der Fernbedienung gestartete Folgen erkennt `_erkennen`.
+- 1.0 Nächste Folge (`serie_ansicht`): die zuletzt angefangene, sonst die erste offene nach der zuletzt gesehenen.
+- 1.1 Sortieren über der Liste, je Abo gespeichert (`reihenfolge`): „Älteste zuerst“ (`datum`), „Neueste zuerst“ (`datum_neu`), bei Playlists auch deren eigene Reihenfolge; Kanäle kennen nur die nach Datum (`reihenfolge_fuer`). Umsortiert wird ohne neuen Abruf, dafür trägt jede Folge ihren `platz`.
+- 1.1 Bei „Neueste zuerst“ ist die nächste Folge die neueste offene. Folgennummern, Serienstart und „bis hier gesehen“ zählen trotzdem immer ab der ältesten.
+- 1.1 Je Liste bis zu 20.000 Videos (`MAX_SEITEN`). Vorher war bei 5.000 Schluss, dann fehlten bei großen Kanälen gerade die ältesten.
 - 1.2 Übersicht als Einstieg: eine Zeile je Abo mit Bild des neuesten Videos, Suche, Sortierung A–Z (mit Buchstaben-Gruppen, Sonderzeichen am Anfang zählen nicht), neuestes Video, hinzugefügt (`_aboListe`). Ein Abo öffnet sich als eigene Ansicht, seine Einstellungen stehen dort im Zahnrad. „Aktualisieren“ gibt es für alle Abos (`GLEICHZEITIG` nebeneinander) und je Abo; das einzelne wartet nicht auf die anderen (`_eine_holen`).
 - 1.2 „Alle als gesehen markieren“ (`alle_gesehen`) mit Rückfrage und `RUECKGAENGIG_MINUTEN` lang „Rückgängig“ (nur im Arbeitsspeicher, Neustart beendet es). 1.4 umgekehrt mit `ungesehen`, bewusst nur je Abo.
 - 1.3 Blättern: oben im Abo links das vorherige, rechts das nächste, in der eingestellten Sortierung und Suche (`_nachbarn`). „Alle Abos“ führt an die Stelle der Liste zurück, an der man sie verlassen hat, wahlweise zum zuletzt angesehenen Abo (`_zurueckZurZeile`, Einstellung je Gerät).
