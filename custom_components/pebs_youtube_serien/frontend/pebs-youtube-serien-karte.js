@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.17.0";
+const VERSION = "1.17.1";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -63,6 +63,8 @@ const reihenfolgen = (s) => Object.entries(REIHENFOLGE).filter(([id]) => s.art !
 // Anfang zu sehen ist ({ ganz: true }: das ganze Element, wenn es passt); nur Sprünge aus einer anderen Karte dürfen
 // mit { oben: true } an den oberen Rand. Erkannt werden Elemente am Merkmal (data-…, id, name, for, href; sonst Tag und
 // Klassen) und ihrer Nummer darunter – so übersteht der Halt das Neuzeichnen (innerHTML).
+// „Weitere zeigen“ (Attribut data-pebs-weiter am Knopf, bei Umschaltern nur im zugeklappten Zustand): gehalten wird,
+// was über dem Knopf steht, nicht der Knopf oder das Nächste – neue Zeilen wachsen nach unten, die Ansicht bleibt stehen.
 // Einbinden: PebsPosition.anbinden(this.shadowRoot) direkt nach attachShadow; mehrfaches Anbinden schadet nicht.
 class PebsPosition {
   static anbinden(wurzel) {
@@ -240,6 +242,9 @@ class PebsPosition {
     }
     const oben = this.obenFinden();
     if (oben) kette.push(oben); // zur Not: was oben im Bild ist
+    const weiter = pfad.find((n) => n?.nodeType === 1 && n.hasAttribute?.("data-pebs-weiter"));
+    const fest = weiter ? this.darueber(weiter) : null;
+    if (fest) kette.splice(0, kette.length, fest);
     if (!kette.length) return;
     PebsPosition.alle.add(this);
     this.anschliessen();
@@ -247,6 +252,18 @@ class PebsPosition {
     this.halt = { kette, seit: jetzt, ende: jetzt + PebsPosition.FENSTER, max: jetzt + PebsPosition.MAX,
       hoehe: host.getBoundingClientRect().height || 0 };
     this.wecker();
+  }
+
+  // Was über einem Knopf „Weitere zeigen“ steht (am Knopf hochsteigen, bis davor etwas mit Merkmal kommt)
+  darueber(knopf) {
+    for (let n = knopf; n && n.getRootNode?.() === this.wurzel; n = n.parentElement) {
+      const oben = n.getBoundingClientRect().top;
+      for (let v = n.previousElementSibling; v; v = v.previousElementSibling) {
+        const k = v.getBoundingClientRect().bottom <= oben + 1 ? this.eintrag(v) : null;
+        if (k) return { ...k, danach: null, davor: null };
+      }
+    }
+    return null;
   }
 
   eintrag(el) {
@@ -2350,7 +2367,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
 
   _mehr(anzahl) {
     const mehr = anzahl - this._anzahl;
-    return `${mehr > 0 ? `<div class="knoepfe mitte"><button type="button" class="knopf flach klein" data-aktion="mehr">${Math.min(mehr, 50)} weitere zeigen (noch ${zahl(mehr)})</button></div>` : ""}`;
+    return `${mehr > 0 ? `<div class="knoepfe mitte"><button type="button" class="knopf flach klein" data-aktion="mehr" data-pebs-weiter>${Math.min(mehr, 50)} weitere zeigen (noch ${zahl(mehr)})</button></div>` : ""}`;
   }
 
   /* Eine Folge; liste: Zeile in einer eigenen Liste */

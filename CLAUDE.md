@@ -50,3 +50,8 @@
   (`www/peBs-menue-zahlen/peBs-menue-zahlen.js` in Home Assistant, Liste PUNKTE) – ändert sich hier, was zählt, dort mitziehen.
 - Hier: `_neuChip` am Bereich „Abos“ und an jeder Gruppenüberschrift; die Zahl je Abo ist orange, wenn es mitzählt
   (`in_allen`), sonst grau.
+
+## Weitere zeigen: Ansicht bleibt stehen (ab 1.17.1)
+
+- Jeder Knopf, der Zeilen nachlädt („Weitere zeigen“, „Alle … zeigen“), bekommt das Attribut `data-pebs-weiter` (bei
+  Umschaltern nur zugeklappt). `PebsPosition` hält dann fest, was über dem Knopf steht; die neuen Zeilen wachsen nach unten.
