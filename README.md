@@ -53,3 +53,14 @@ YouTube-Kanäle und Playlists in Home Assistant der Reihe nach als Serie schauen
 - Die Stelle vom Handy kommt nur, solange es Home Assistant erreicht; sonst gilt die zuletzt gemeldete, und sie lässt sich bei der Folge eintragen.
 - Es werden keine Videos oder Tonspuren heruntergeladen. Abgespielt wird immer in der YouTube-App.
 - Der Schlüssel liegt nur im Speicher von Home Assistant und wird nirgends wieder angezeigt.
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).
+
+## Haftungsausschluss
+
+Privates Hobbyprojekt – kostenlos und ohne Gewähr. Die Nutzung erfolgt auf eigene Gefahr; prüfe Ergebnisse und
+Einstellungen selbst, bevor du dich darauf verlässt.
+
+*Private hobby project, provided free of charge and without any warranty – use at your own risk.*
