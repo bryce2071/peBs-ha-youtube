@@ -27,6 +27,7 @@ YouTube-Kanäle und Playlists in Home Assistant der Reihe nach als Serie schauen
 - **Sortieren:** je Serie „Älteste zuerst“ oder „Neueste zuerst“, bei Playlists auch deren eigene Reihenfolge
 - **Serie zuschneiden:** Startfolge wählen, einzelne Folgen, Shorts oder Titel mit bestimmten Wörtern auslassen
 - **Auf diesem Gerät:** Folge an der gespeicherten Stelle in der YouTube-App des Handys öffnen
+- **Stelle vom Handy:** kommt von ausgewählten Android-Handys und -Tablets von selbst zurück, am Fernseher geht es dort weiter (Sensor „Media session“ der Home-Assistant-App)
 
 ## Voraussetzungen
 
@@ -48,6 +49,6 @@ YouTube-Kanäle und Playlists in Home Assistant der Reihe nach als Serie schauen
 
 ## Grenzen
 
-- Die Stelle vom Handy kommt noch nicht von selbst zurück; sie lässt sich bei der Folge eintragen.
+- Die Stelle vom Handy kommt nur, solange es Home Assistant erreicht; sonst gilt die zuletzt gemeldete, und sie lässt sich bei der Folge eintragen.
 - Es werden keine Videos oder Tonspuren heruntergeladen. Abgespielt wird immer in der YouTube-App.
 - Der Schlüssel liegt nur im Speicher von Home Assistant und wird nirgends wieder angezeigt.

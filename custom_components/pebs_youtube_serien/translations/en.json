@@ -212,6 +212,10 @@
           "name": "Volume via",
           "description": "The device that plays the sound. Empty: the TV itself."
         },
+        "handys": {
+          "name": "Phones and tablets",
+          "description": "“Media session” sensors of the Home Assistant app whose YouTube playback is tracked."
+        },
         "minuten": {
           "name": "Refresh every … minutes",
           "description": "0: never automatically."

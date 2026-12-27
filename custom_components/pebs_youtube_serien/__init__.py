@@ -41,6 +41,7 @@ from .const import (
     WS_ABO,
     WS_AENDERN,
     WS_DATEN,
+    WS_HANDY,
     WS_KONTO,
     WS_LISTE,
     WS_PLAYLIST,
@@ -84,7 +85,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name in DIENSTE:
         hass.services.async_register(DOMAIN, name, _ausfuehren, schema=_DIENST_SCHEMA,
                                      supports_response=SupportsResponse.OPTIONAL)
-    for befehl in (ws_daten, ws_serie, ws_liste, ws_suche, ws_abonnieren, ws_schluessel, ws_playlists, ws_playlist,
+    for befehl in (ws_daten, ws_serie, ws_liste, ws_suche, ws_abonnieren, ws_handy, ws_schluessel, ws_playlists, ws_playlist,
                    ws_konto, ws_playlist_aendern):
         websocket_api.async_register_command(hass, befehl)
     return True
@@ -162,6 +163,15 @@ def ws_abonnieren(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
     connection.subscriptions[msg["id"]] = alle_abmelden
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_HANDY, vol.Optional("serie", default=""): str,
+                                  vol.Optional("folge", default=""): str})
+@callback
+def ws_handy(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if kern := _kern_oder_fehler(hass, connection, msg):
+        kern.handys.geoeffnet(msg["serie"], msg["folge"])
+        connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_SCHLUESSEL, vol.Required("schluessel"): str})

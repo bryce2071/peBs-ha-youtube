@@ -116,6 +116,13 @@ einstellungen:
         entity:
           filter:
             domain: media_player
+    handys:
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: mobile_app
+            domain: sensor
     minuten:
       selector:
         number:

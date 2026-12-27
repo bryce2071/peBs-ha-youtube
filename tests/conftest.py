@@ -127,9 +127,11 @@ modul("homeassistant.helpers.entity_registry", async_get=lambda hass: hass.regis
 modul("homeassistant.helpers.start", async_at_started=lambda hass, aktion: (aktion(hass), lambda: None)[1])
 modul("homeassistant.helpers.event", async_track_time_interval=lambda *a: lambda: None,
       async_track_state_change_event=lambda *a: lambda: None, async_call_later=lambda *a: WECKER.stellen(*a))
+modul("homeassistant.util", slugify=lambda t: t.lower().replace(" ", "_"))
 modul("homeassistant.util.dt", utcnow=lambda: Uhr.jetzt, parse_datetime=datetime.fromisoformat)
 
 START, STATUS = "media_player.tv_fernbedienung", "media_player.tv_cast"
+HANDY = "sensor.handy_media_session"
 
 
 class Zustaende(dict):
@@ -324,8 +326,12 @@ def hass(tmp_path):
 
     h.async_add_executor_job = async_add_executor_job
     h.registry = SimpleNamespace(entities={
-        i: SimpleNamespace(entity_id=e, domain="media_player", platform=p, disabled_by=None)
-        for i, (e, p) in enumerate(((START, "androidtv_remote"), (STATUS, "cast")))})
+        i: SimpleNamespace(entity_id=e, domain=e.split(".")[0], platform=p, disabled_by=None, unique_id=f"x_{u}",
+                           config_entry_id="handy")
+        for i, (e, p, u) in enumerate(((START, "androidtv_remote", ""), (STATUS, "cast", ""),
+                                       (HANDY, "mobile_app", "media_session"), ("sensor.akku", "mobile_app", "battery")))})
+    h.registry.async_get = lambda eid: next((e for e in h.registry.entities.values() if e.entity_id == eid), None)
+    h.config_entries = SimpleNamespace(async_get_entry=lambda i: SimpleNamespace(data={"device_name": "Mein Handy"}))
     h.states.setzen(START, "on")
     h.states.setzen(STATUS, "off")
 
@@ -334,5 +340,5 @@ def hass(tmp_path):
         if dienst == "turn_on":
             h.states.setzen(START, "on")
 
-    h.services = SimpleNamespace(async_call=async_call)
+    h.services = SimpleNamespace(async_call=async_call, has_service=lambda d, n: (d, n) == ("notify", "mobile_app_mein_handy"))
     return h

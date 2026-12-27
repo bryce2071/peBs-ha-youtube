@@ -212,6 +212,10 @@
           "name": "Lautstärke über",
           "description": "Das Gerät, aus dem der Ton kommt. Leer: der Fernseher selbst."
         },
+        "handys": {
+          "name": "Handys und Tablets",
+          "description": "Sensoren „Media session“ der Home-Assistant-App, deren YouTube-Wiedergabe mitgeschrieben wird."
+        },
         "minuten": {
           "name": "Aktualisieren alle … Minuten",
           "description": "0: nie von selbst."

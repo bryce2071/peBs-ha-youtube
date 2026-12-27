@@ -65,6 +65,7 @@ from .const import (
 from .nach_start import async_call_later, async_track_time_interval
 from .aufraeumen import Aufraeumen
 from .konto import Konto
+from .handy import Handys
 from .quellen import QuellenFehler, YouTube
 from .texte import Beschreibungen
 
@@ -87,7 +88,8 @@ class SerienKern:
         self._store: Store[dict[str, Any]] = Store(hass, SPEICHER_VERSION, SPEICHER_SCHLUESSEL)
         self._zugang: Store[dict[str, Any]] = Store(hass, SPEICHER_VERSION, SPEICHER_ZUGANG, private=True)
         self.daten: dict[str, Any] = {"serien": [], "tv": {}, "listen": [], "minuten": AKTUALISIEREN_MINUTEN, "filter": FILTER[0],
-                                      "alle_am": "", "schlange": [], "schlange_weg": [], "einzeln": _einzeln()}
+                                      "alle_am": "", "schlange": [], "schlange_weg": [], "einzeln": _einzeln(), "handys": []}
+        self.handys = Handys(self)
         self._schluessel = ""
         self._konto = Konto(hass, self._zugang_sichern, lambda: async_dispatcher_send(hass, SIGNAL_NEU))
         self._playlist_ablage: Store[dict[str, Any]] = Store(hass, SPEICHER_VERSION, SPEICHER_PLAYLISTS, private=True)
@@ -120,7 +122,7 @@ class SerienKern:
                           "listen": daten.get("listen") or [], "minuten": daten.get("minuten", AKTUALISIEREN_MINUTEN),
                           "filter": daten.get("filter") or FILTER[0], "alle_am": daten.get("alle_am") or "",
                           "schlange": daten.get("schlange") or [], "schlange_weg": daten.get("schlange_weg") or [],
-                          "einzeln": daten.get("einzeln") or _einzeln()}
+                          "einzeln": daten.get("einzeln") or _einzeln(), "handys": daten.get("handys") or []}
             for serie in self.daten["serien"]:
                 serie["reihenfolge"] = logik.reihenfolge_fuer(serie.get("art") or "", serie.get("reihenfolge") or "datum")
                 if serie["reihenfolge"].startswith("datum"):
@@ -139,6 +141,7 @@ class SerienKern:
 
     async def async_start(self) -> None:
         self._tv_beobachten()
+        self.handys.beobachten()
         self._ab.append(async_track_time_interval(self.hass, self._takt, timedelta(seconds=TAKT_SEKUNDEN)))
         self._ab.append(async_track_time_interval(self.hass, self._regelmaessig, timedelta(minutes=1)))
         self.entry.async_create_background_task(self.hass, self._regelmaessig(), "pebs_youtube_serien_start")
@@ -150,6 +153,7 @@ class SerienKern:
 
     async def async_stop(self) -> None:
         self._reihe = None
+        self.handys.beenden()
         self._konto.abbrechen()
         self._wecker_aus()
         for ab in self._ab:
@@ -199,6 +203,7 @@ class SerienKern:
                              "weg": self._videos({"videos": self.daten["schlange_weg"]})},
                 "listen": [self._liste_kurz(x) for x in self.daten["listen"]], "filter": self.daten["filter"],
                 "auto": {"minuten": self.daten["minuten"], "mindestens": self._mindestens(), "am": self._alle_am()},
+                "handys": {"laeuft": self.handys.ansicht, "gewaehlt": self.daten["handys"], "auswahl": self.handys.auswahl()},
                 "reihe": self._reihe_ansicht(), "offen_alle": self._offen_geraet(),
                 "tv": {**tv, "bereit": self._bereit(tv["start"]), "auswahl_start": self._auswahl("androidtv_remote"),
                        "auswahl_status": self._auswahl("cast"), "auswahl_ton": self._auswahl_ton()}}
@@ -523,6 +528,7 @@ class SerienKern:
         if self._ab_tv is None:  # TV-Integrationen waren beim Start noch nicht so weit
             self._tv_beobachten()
         self._mitschreiben()
+        await self.handys.takt()
 
     def _tv_stand(self) -> logik.TvStand | None:
         s = self.hass.states.get(self._tv()["status"]) if self._tv()["status"] else None
@@ -606,17 +612,21 @@ class SerienKern:
                 neu.ziel, neu.fertig = float(stand.get("stelle") or 0), bool(stand.get("gesehen"))
                 self._sitzung = neu
                 return neu
-        for serie in self._alle():
-            for f in serie.get("folgen") or []:
-                if logik.passt(f, tv):
-                    stand = (serie.get("stand") or {}).get(f["id"]) or {}
-                    # Schon gesehen und steht noch am Ende (Abspann): nicht wieder als offen führen
-                    if stand.get("gesehen") and (tv.stelle is None or tv.stelle >= logik.fertig_ab(f["dauer"])):
-                        return None
-                    self._sitzung = logik.Sitzung(serie["id"], f["id"], f["dauer"], beginn=jetzt,
-                                                  ziel=float(stand.get("stelle") or 0))
-                    return self._sitzung
-        return None
+        treffer = self._folge_suchen(tv)
+        if treffer is None:
+            return None
+        sid, f = treffer
+        stand = (self._quelle(sid).get("stand") or {}).get(f["id"]) or {}
+        # Schon gesehen und steht noch am Ende (Abspann): nicht wieder als offen führen
+        if stand.get("gesehen") and (tv.stelle is None or tv.stelle >= logik.fertig_ab(f["dauer"])):
+            return None
+        self._sitzung = logik.Sitzung(sid, f["id"], f["dauer"], beginn=jetzt, ziel=float(stand.get("stelle") or 0))
+        return self._sitzung
+
+    def _folge_suchen(self, stand: logik.TvStand) -> tuple[str, dict[str, Any]] | None:
+        """Folge zu Titel und Länge, die Fernseher oder Handy melden."""
+        return next(((serie["id"], f) for serie in self._alle() for f in serie.get("folgen") or []
+                     if logik.passt(f, stand)), None)
 
     async def _springen(self, ziel: float) -> None:
         try:
@@ -1227,6 +1237,11 @@ class SerienKern:
                                              f"Öfter reicht bei deinen Abos das Tageskontingent von YouTube nicht.")
         if "filter" in d and d["filter"] not in FILTER:
             raise ServiceValidationError(f"Standardansicht: {', '.join(FILTER)}.")
+        if "handys" in d:
+            handys = list(dict.fromkeys(str(x) for x in d["handys"] or [])) if isinstance(d["handys"], (list, type(None))) else None
+            if handys is None or set(handys) - {a["id"] for a in self.handys.auswahl()}:
+                raise ServiceValidationError("Handys: nur Sensoren „Media session“ der Home-Assistant-App.")
+            self.handys.einstellen(handys)
         if "minuten" in d:
             self.daten["minuten"] = minuten
         if "filter" in d:
@@ -1234,7 +1249,8 @@ class SerienKern:
         if {"tv_start", "tv_status", "tv_ton"} & d.keys():
             self._tv_einstellen(d)
         self._speichern(bald=True)
-        return {"tv": self._tv(), "minuten": self.daten["minuten"], "filter": self.daten["filter"]}
+        return {"tv": self._tv(), "minuten": self.daten["minuten"], "filter": self.daten["filter"],
+                "handys": self.daten["handys"]}
 
     def _tv_einstellen(self, d: dict[str, Any]) -> None:
         for feld, auswahl in (("tv_start", lambda: self._auswahl("androidtv_remote")),
@@ -1359,6 +1375,8 @@ class SerienKern:
         s = self._sitzung
         if s and s.folge == folge["id"] and ("gesehen" in d or "stelle" in d or d.get("bis_hier_gesehen")):
             s.fertig = True  # von Hand gesetzt gilt – die laufende Wiedergabe überschreibt es nicht mehr
+        if "gesehen" in d or "stelle" in d or d.get("bis_hier_gesehen"):
+            self.handys.vergessen(folge["id"])
         self._speichern(bald=True)
         return {"folge": folge["id"]}
 
@@ -1391,6 +1409,8 @@ class SerienKern:
             s = self._sitzung
             if s and any(s.serie == x and s.folge == y for x, y, _ in alt):
                 s.fertig = True
+            for _, folge_id, _ in alt:
+                self.handys.vergessen(folge_id)
             self._voll.clear()
             self._speichern(bald=True)
         return {"anzahl": len(alt)}

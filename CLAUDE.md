@@ -18,6 +18,8 @@
 - `kern.py`: Speicher, Dienste, Start am TV (`androidtv_remote`, `play_media` mit Link und `&t=`), Mitschreiben über die Cast-Entität desselben TV.
 - Der TV meldet bei der YouTube-App keine Video-Kennung, nur Titel, Länge und Status. Deshalb `logik.passt` und `_andere_folge`. Springt der TV beim Start nicht zur Stelle, spult `_springen` einmal nach.
 - `Sitzung.ziel` schützt die gespeicherte Stelle, solange der TV nach dem Start noch weiter vorn ist.
+- `handy.py`: Wiedergabe in der YouTube-App auf Handy und Tablet (ab 1.21). Quelle ist der Sensor „Media session“ der Home-Assistant-App (`playback_position_`, `duration_`, `title_`, `playback_state_` + `com.google.android.youtube`, Zeiten in ms, fehlende Werte als Text „null“, keine Video-Kennung). Am 27.12.2026 am echten Handy geprüft: Die Stelle läuft bei jeder Messung mit, `command_update_sensors` liefert in wenigen Sekunden frische Werte. Solche Befehle zählen laut Doku der App nicht zum Tageslimit für Meldungen.
+- `handy.py`, Regeln: Gespeichert wird nur Gemessenes, nie Geschätztes. Nach einem Neustart setzt Home Assistant den alten Wert wieder ein – als Messung zählt daher nur, was sich in Stelle oder Titel geändert hat (`roh`). Läuft dieselbe Folge am TV, gilt der TV. Von Hand Gesetztes gilt (`vergessen`). Mitgeschrieben wird nur von Geräten, die ausdrücklich gewählt sind (`daten["handys"]`), denn auch andere in der Familie haben die App.
 - Folgenlisten können Tausende Einträge haben: Während der Wiedergabe geht nur `SIGNAL_STELLE` (laufende Stelle) an die Karte, die ganze Ansicht (`SIGNAL_NEU`) nur bei echten Änderungen.
 - `daten` liefert nur die Übersicht, `serie` ein Abo mit Folgen; `nr` zeigt der Karte, ob sie die Folgen neu holen muss. Fertige Ansichten liegen in `_voll`: Wer Folgen, Stand oder Filter eines Abos ändert, muss es dort herausnehmen.
 - „Nacheinander“ (`_reihe`, nur im Arbeitsspeicher): `_reihe_pruefen` stellt kurz vor Schluss einen Wecker auf das Ende der Folge. Der TV wird dabei nie eingeschaltet. `Sitzung.vorher` verhindert, dass ein gleich langes voriges Video für die neue Folge gehalten wird.
@@ -59,6 +61,7 @@
 - Wünsche dazu, die bleiben: Bilder gesehener Folgen nicht abdunkeln – der farbige Hintergrund der neuen reicht. Die ungesehenen Videos in der Übersicht als Anzahl zeigen, nicht als eigenen Reiter.
 - 1.12 Warteschlange (Tab „Warteschlange“) und Suche im Fenster „Hinzufügen“ · 1.13 eigene YouTube-Playlists anzeigen, suchen, doppelte finden · 1.14 zusammenführen, umbenennen, löschen, Sicherung · 1.15 mehrere löschen, nicht mehr Verfügbares entfernen · 1.16 einzelne Videos entfernen · 1.17 Zahlen bis zum Eintrag.
 - 1.19 Übersicht nach ungesehenen Videos sortieren (`SORT_FOLGE`, `_aboListe`), ersetzt „Neuestes Video“: „Neuestes ungesehen“ (Schlüssel weiter `video`, damit die je Gerät gespeicherte Wahl gilt) und „Ältestes ungesehen“ (`alt`, nach Jahren gruppiert). Grundlage sind `offen_neu` und `offen_alt` aus `logik.serie_ansicht`, ohne Ausgelassenes. Die Zeile zeigt das Video, nach dem sortiert ist. Abos ohne offene Folge stehen am Ende unter „Alles gesehen“, dort das neueste Video zuerst. Abos ohne „Mitspielen“ werden mitsortiert.
+- 1.21 Stelle vom Handy (`handy.py`, Karte `_handys` und `_handyWahl`): Auswahl unter Zahnrad → „Handys und Tablets“, Kasten „Läuft gerade auf …“ mit „Am Fernseher weiter“. Jede Minute Nachfrage, solange eine Folge läuft, nach einer Pause alle 5 Minuten, höchstens eine Stunde. Links „Auf diesem Gerät“ tragen `data-handy="Abo|Folge"` und stoßen über den Websocket-Befehl `handy` eine schnelle Suche an.
 - Anlass der Warteschlange: In der YouTube-App verschwindet „Als Nächstes“ beim Antippen eines anderen Videos, gilt nur auf einem Gerät und hält die Reihenfolge nicht zuverlässig. Anlass der Playlists: dort fehlen Suche und Sortierung, dadurch entstehen doppelte.
 - Doppelte Playlists (`playlists_doppelt`): Name und Inhalt werden getrennt gruppiert, und beim Inhalt muss die kleinere mindestens halb so groß sein wie die größere. Sonst landen Themenlisten mit großen Sammellisten in einer Gruppe.
 - Google-Zugang: „Persönlicher Modus“ nimmt nur ein neues Projekt („personal-mode-app“), nicht das mit dem YouTube-Schlüssel. Dort muss die YouTube Data API v3 eigens aktiviert werden. Kontingent 10.000 Punkte am Tag, jede Änderung kostet 50.
@@ -66,8 +69,7 @@
 ## Offene Ideen
 
 - Eigene Android-App (APK nur für den eigenen Gebrauch, nicht im Store) mit Home Assistant als Datenbasis; die Integration bleibt. Bauen über GitHub Actions. Vorher mit einer kleinen Test-App klären, ob im eingebetteten Player trotz Premium Werbung läuft und ob er im Hintergrund spielt – beides vermutet, nicht geprüft.
-- Podcast-Betrieb ohne Bild für Handy und Auto. Den Ton herunterzuladen ist nach den YouTube-Bedingungen nicht erlaubt.
-- Die Stelle vom Handy oder Tablet kommt nicht zurück, wenn dort die YouTube-App spielt.
+- Podcast-Betrieb: Seit 1.21 kommt die Stelle vom Handy zurück; gespielt wird weiter in der YouTube-App. Noch nicht im Auto geprüft. Den Ton herunterzuladen ist nach den YouTube-Bedingungen nicht erlaubt.
 - Sortierung der Abos nach neuestem oder ältestem ungesehenen Video: Der Nutzer war am 26.12.2026 von der Lösung noch nicht überzeugt. Umgesetzt ist sie erst seit 1.19; ob sie so passt, ist offen, eine andere Lösung ist willkommen.
 
 ## Öffentliches Repo
