@@ -38,6 +38,20 @@
 - Karte: gemeinsame peBs-Bausteine (Position, Speichern, Aktualisieren, ✕, Markieren) unverändert aus den anderen Karten übernehmen. Neue Funktionen in `_erklaerungen` zugeklappt beschreiben.
 - Der YouTube-Schlüssel geht nur über den Websocket-Befehl `schluessel` (Admins) und liegt in einem eigenen Store.
 
+## Funktionen und Versionen
+
+- 1.12 Warteschlange (Tab „Warteschlange“) und Suche im Fenster „Hinzufügen“ · 1.13 eigene YouTube-Playlists anzeigen, suchen, doppelte finden · 1.14 zusammenführen, umbenennen, löschen, Sicherung · 1.15 mehrere löschen, nicht mehr Verfügbares entfernen · 1.16 einzelne Videos entfernen · 1.17 Zahlen bis zum Eintrag.
+- Anlass der Warteschlange: In der YouTube-App verschwindet „Als Nächstes“ beim Antippen eines anderen Videos, gilt nur auf einem Gerät und hält die Reihenfolge nicht zuverlässig. Anlass der Playlists: dort fehlen Suche und Sortierung, dadurch entstehen doppelte.
+- Doppelte Playlists (`playlists_doppelt`): Name und Inhalt werden getrennt gruppiert, und beim Inhalt muss die kleinere mindestens halb so groß sein wie die größere. Sonst landen Themenlisten mit großen Sammellisten in einer Gruppe.
+- Google-Zugang: „Persönlicher Modus“ nimmt nur ein neues Projekt („personal-mode-app“), nicht das mit dem YouTube-Schlüssel. Dort muss die YouTube Data API v3 eigens aktiviert werden. Kontingent 10.000 Punkte am Tag, jede Änderung kostet 50.
+
+## Offene Ideen
+
+- Eigene Android-App (APK nur für den eigenen Gebrauch, nicht im Store) mit Home Assistant als Datenbasis; die Integration bleibt. Bauen über GitHub Actions. Vorher mit einer kleinen Test-App klären, ob im eingebetteten Player trotz Premium Werbung läuft und ob er im Hintergrund spielt – beides vermutet, nicht geprüft.
+- Podcast-Betrieb ohne Bild für Handy und Auto. Den Ton herunterzuladen ist nach den YouTube-Bedingungen nicht erlaubt.
+- Die Stelle vom Handy oder Tablet kommt nicht zurück, wenn dort die YouTube-App spielt.
+- Sortierung der Abos nach neuestem oder ältestem ungesehenen Video überzeugt in der Praxis noch nicht; andere Lösung willkommen.
+
 ## Öffentliches Repo
 
 - Keine Schlüssel, Entitäten oder private Angaben des Nutzers in Code, Tests oder Commits.
