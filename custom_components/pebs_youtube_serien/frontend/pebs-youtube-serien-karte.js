@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.17.1";
+const VERSION = "1.18.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -858,6 +858,16 @@ PebsAktualisieren.STIL = `
     .pebs-ak-laeuft::after, .pebs-ak-laeuft.pebs-ak-rund, .pebs-ak-ok .pebs-ak-ikon, .pebs-ak-fehler { animation:none; }
   }
 `;
+
+// ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
+// Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.
+// zeit: ISO-Text, Millisekunden oder leer (dann „noch nie“). Reiner Text ohne HTML.
+const pebsStand = (zeit) => {
+  const d = new Date(typeof zeit === "string" ? zeit.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, "$1T") : zeit || NaN);
+  if (Number.isNaN(d.getTime())) return "Zuletzt aktualisiert: noch nie";
+  const z = (n) => String(n).padStart(2, "0");
+  return `Zuletzt aktualisiert: ${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()}, ${z(d.getHours())}:${z(d.getMinutes())} Uhr`;
+};
 // ------------------------------------------------------------------ Ende „Animierter Aktualisieren-Knopf“
 
 // ------------------------------------------------------------------ ✕ zum Leeren (gleich in allen peBs-Karten)
@@ -1770,7 +1780,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   /* Wann zuletzt aktualisiert wurde; in der Übersicht dazu die Zahl nicht gesehener Videos und der Abstand in Minuten */
   _auto(s) {
     const a = this._d.auto;
-    if (s) return s.aktualisiert ? `<p class="leise auto">Zuletzt aktualisiert: ${zeitpunkt(s.aktualisiert)}</p>` : "";
+    if (s) return s.aktualisiert ? `<p class="leise auto">${pebsStand(s.aktualisiert)}</p>` : "";
     const wirksam = a.minuten && Math.max(a.minuten, a.mindestens);
     const feld = this._hass.user?.is_admin
       ? `<label>Automatisch alle <input type="number" inputmode="numeric" min="0" max="10080" step="1" data-feld="minuten" data-start="${a.minuten}" value="${a.minuten}" aria-label="Aktualisieren alle … Minuten"> Minuten</label><button type="button" class="knopf flach klein" data-aktion="minuten">Speichern</button>`
@@ -1779,7 +1789,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     const alle = this._serien().filter((x) => x.in_allen), ohne = this._serien().length - alle.length; // ohne Haken „Mitspielen“ zählt ein Abo hier nicht
     const neu = alle.reduce((n, x) => n + x.anzahl - x.gesehen, 0), wo = alle.filter((x) => x.anzahl > x.gesehen).length;
     const anzahl = `<div class="anzahl${neu ? "" : " null"}"><b>${zahl(neu)}</b><div><span>${neu === 1 ? "neues Video" : "neue Videos"} noch nicht gesehen</span>${neu ? `<small>in ${zahl(wo)} von ${zahl(alle.length)} Abos · zusammen ${spanne(alle.reduce((n, x) => n + x.rest_sekunden, 0))}</small>` : ""}${ohne ? `<small>${zahl(ohne)} ${ohne === 1 ? "Abo zählt" : "Abos zählen"} nicht mit</small>` : ""}</div></div>`;
-    return `${anzahl}<div class="auto"><span>Zuletzt aktualisiert: <b>${zeitpunkt(a.am)}</b></span><div class="auto-feld">${feld}</div>${hinweis ? `<small>${hinweis}</small>` : ""}</div>`;
+    return `${anzahl}<div class="auto"><span>${pebsStand(a.am)}</span><div class="auto-feld">${feld}</div>${hinweis ? `<small>${hinweis}</small>` : ""}</div>`;
   }
 
   /* Läuft gerade etwas nacheinander: was danach kommt. Sonst der Knopf zum Starten – im Abo für dieses, in der Übersicht für alle */
@@ -2009,7 +2019,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     const n = d.doppelt.length;
     return `<input id="plsuche" class="suchfeld" type="search" placeholder="Playlist suchen" aria-label="Playlist suchen" value="${esc(this._plSuche)}">
       <div class="chips sortieren"><span><ha-icon icon="mdi:sort"></ha-icon>Sortieren</span>${Object.entries(PL_SORTIERUNG).map(([id, text]) => chip("pl-sortieren", id, text, !this._plDoppelt && this._plSort === id)).join("")}${n ? chip("pl-doppelt", "1", `Vermutlich doppelt (${zahl(n)})`, this._plDoppelt) : ""}${chip("pl-wahl", "1", this._plWahl ? "Auswahl beenden" : "Mehrere auswählen", !!this._plWahl)}</div>
-      <div class="auto"><span>Zuletzt geholt: <b>${d.am ? zeitpunkt(d.am) : "–"}</b></span>${d.konto.verbunden ? `<button type="button" class="knopf flach klein" data-pebs-ak${d.holt ? `="laeuft"` : ""} data-aktion="pl-holen"><ha-icon icon="mdi:refresh"></ha-icon><span>Aktualisieren</span></button>` : ""}</div>`;
+      <div class="auto"><span>${pebsStand(d.am)}</span>${d.konto.verbunden ? `<button type="button" class="knopf flach klein" data-pebs-ak${d.holt ? `="laeuft"` : ""} data-aktion="pl-holen"><ha-icon icon="mdi:refresh"></ha-icon><span>Aktualisieren</span></button>` : ""}</div>`;
   }
 
   _playlists() {
@@ -2421,6 +2431,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   _erklaerungen() {
     const e = (id, titel, html) => `<details class="erkl" data-offen="e-${id}"${this._offen.has(`e-${id}`) ? " open" : ""}><summary><ha-icon icon="mdi:information-outline"></ha-icon><span>${titel}</span></summary><div>${html}</div></details>`;
     return e("abos", "Übersicht der Abos", `<ul>
+      <li><b>Zuletzt aktualisiert (neu in 1.18):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.</li>
       <li>Jede Zeile ist ein Abo mit dem Bild seines neuesten Videos. Antippen öffnet das Abo.</li>
       <li><b>Blättern (neu in 1.3):</b> Im Abo stehen oben links das vorherige und oben rechts das nächste Abo – in der eingestellten Sortierung. Ist eine Abo-Suche eingetragen, blätterst du nur durch deren Treffer.</li>
       <li><b>Zurück (neu in 1.3):</b> „Alle Abos“ führt genau an die Stelle der Liste, an der du sie verlassen hast. Unter Zahnrad → „Zurück zur Übersicht“ kannst du stattdessen das zuletzt angesehene Abo wählen.</li>
