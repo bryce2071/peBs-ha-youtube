@@ -51,6 +51,13 @@ class Konto:
         return bool(self.daten.get("token"))
 
     @property
+    def zugang(self) -> str:
+        """„ok“, „abgelaufen“ (war verbunden, Google nimmt den Zugang nicht mehr an) oder „nicht eingerichtet“."""
+        if self.verbunden:
+            return "ok"
+        return "abgelaufen" if self.daten.get("client_id") else "nicht eingerichtet"
+
+    @property
     def schreiben(self) -> bool:
         return self.verbunden and bool(self.daten.get("schreiben"))
 

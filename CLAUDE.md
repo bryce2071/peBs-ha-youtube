@@ -111,3 +111,11 @@
   „heute“ oder „vor 5 Min.“. `zeit` ist der letzte gelungene Abruf der Integration; lädt der Knopf nur die Ansicht neu,
   der Zeitpunkt dieses Ladens. Nach dem Aktualisieren muss dort die neue Zeit stehen.
 - `pebsStand` steht direkt hinter `PebsAktualisieren` und ist in allen peBs-Karten gleich.
+
+## Zugangs-Alarm (ab 1.20.0)
+
+- `sensor.pebs_youtube_serien_naechste_folge` hat immer das Attribut `google_zugang` (`ok`, `abgelaufen`, `nicht eingerichtet`;
+  Quelle: `Konto.zugang`). „abgelaufen“ = Client-ID noch gespeichert, aber Google hat das Token abgelehnt (`invalid_grant`).
+- Darauf baut in Home Assistant der gemeinsame Zugangs-Alarm: `binary_sensor.pebs_zugang_youtube` → Handy-Meldung, die
+  lauter wird, und Karte auf der Startseite. Beschreibung: `www/peBs-zugaenge/README.md` in Home Assistant. Attribut und
+  Werte nicht umbenennen, ohne dort mitzuziehen.

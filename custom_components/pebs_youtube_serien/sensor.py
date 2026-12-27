@@ -50,7 +50,7 @@ class NaechsteFolge(SensorEntity):
         serie = max(serien, key=lambda s: s["zuletzt"], default=None)
         folge = serie["naechste_folge"] if serie else None
         self._attr_native_value = folge["titel"][:255] if folge else None
-        self._attr_extra_state_attributes = {
+        self._attr_extra_state_attributes = {"google_zugang": self._kern.google_zugang} | ({
             "serie": serie["name"], "nummer": folge["nr"], "minuten": round(folge["dauer"] / 60),
             "angefangen": folge["stelle"] > 0, "offen": serie["anzahl"] - serie["gesehen"],
-        } if serie and folge else {}
+        } if serie and folge else {})

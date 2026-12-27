@@ -697,11 +697,13 @@ def test_eigene_playlists(hass):
         hass.netz.google = [(400, {"error": "invalid_grant"})]
         assert "abgelaufen" in await k.async_konto("holen")
         assert not k.playlists["konto"]["verbunden"] and k.playlists["konto"]["eingetragen"] and k.playlists["liste"]
+        assert k.google_zugang == "abgelaufen"
         assert await k.async_konto("verbinden") == "" and k.playlists["konto"]["anmelden"]
         await k.async_konto("abbrechen")
         assert not k.playlists["konto"]["anmelden"]
 
         await k.async_konto("trennen")
+        assert k.google_zugang == "nicht eingerichtet"
         assert k.playlists["liste"] == [] and Store.ablage["pebs_youtube_serien.zugang"] == {"schluessel": "neu", "google": {}}
         assert "pebs_youtube_serien.playlists" not in Store.ablage
 

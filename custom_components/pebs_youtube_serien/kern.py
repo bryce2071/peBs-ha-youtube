@@ -177,6 +177,11 @@ class SerienKern:
                 "geschaetzt": s.geschaetzt, "spielt": bool(stand and stand.laeuft)}
 
     @property
+    def google_zugang(self) -> str:
+        """Für die Überwachung aller Zugänge in Home Assistant (Attribut am Sensor)."""
+        return self._konto.zugang
+
+    @property
     def ansicht(self) -> dict[str, Any]:
         tv = self._tv()
         rueck = self._rueck

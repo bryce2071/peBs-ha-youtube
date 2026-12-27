@@ -40,7 +40,7 @@ YouTube-Kanäle und Playlists in Home Assistant der Reihe nach als Serie schauen
 ## Automationen
 
 - `button.pebs_youtube_serien_weiterschauen` startet die nächste Folge der zuletzt geschauten Serie.
-- `sensor.pebs_youtube_serien_naechste_folge` zeigt ihren Titel.
+- `sensor.pebs_youtube_serien_naechste_folge` zeigt ihren Titel. Das Attribut `google_zugang` ist `ok`, `abgelaufen` oder `nicht eingerichtet`.
 - Aktionen: `abspielen`, `nacheinander`, `wechseln`, `warteschlange`, `serie_hinzufuegen`, `serie_aendern`, `serie_entfernen`, `folge_aendern`, `liste_anlegen`, `liste_aendern`, `liste_entfernen`, `liste_videos`, `aktualisieren`, `alle_gesehen`, `einstellungen`.
 
 ## Grenzen
