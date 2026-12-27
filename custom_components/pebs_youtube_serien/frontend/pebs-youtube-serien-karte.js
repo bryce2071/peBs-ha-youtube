@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.20.0";
+const VERSION = "1.20.1";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2438,6 +2438,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   _erklaerungen() {
     const e = (id, titel, html) => `<details class="erkl" data-offen="e-${id}"${this._offen.has(`e-${id}`) ? " open" : ""}><summary><ha-icon icon="mdi:information-outline"></ha-icon><span>${titel}</span></summary><div>${html}</div></details>`;
     return e("abos", "Übersicht der Abos", `<ul>
+      <li><b>Nach einem Neustart (neu in 1.20.1):</b> Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – ein paar Minuten danach ist alles aktuell. So hält das Einlesen den Start nicht auf.</li>
       <li><b>Zuletzt aktualisiert (neu in 1.18):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.</li>
       <li>Jede Zeile ist ein Abo mit dem Bild seines neuesten Videos, bei den beiden „ungesehen“-Sortierungen mit dem Video, nach dem sortiert ist. Antippen öffnet das Abo.</li>
       <li><b>Blättern (neu in 1.3):</b> Im Abo stehen oben links das vorherige und oben rechts das nächste Abo – in der eingestellten Sortierung. Ist eine Abo-Suche eingetragen, blätterst du nur durch deren Treffer.</li>

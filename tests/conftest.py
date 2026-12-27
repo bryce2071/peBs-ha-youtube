@@ -124,6 +124,7 @@ modul("homeassistant.helpers.dispatcher", async_dispatcher_send=lambda *a: None,
 modul("homeassistant.helpers.storage", Store=Store)
 modul("homeassistant.helpers.aiohttp_client", async_get_clientsession=lambda hass: hass.netz)
 modul("homeassistant.helpers.entity_registry", async_get=lambda hass: hass.registry, RegistryEntry=object)
+modul("homeassistant.helpers.start", async_at_started=lambda hass, aktion: (aktion(hass), lambda: None)[1])
 modul("homeassistant.helpers.event", async_track_time_interval=lambda *a: lambda: None,
       async_track_state_change_event=lambda *a: lambda: None, async_call_later=lambda *a: WECKER.stellen(*a))
 modul("homeassistant.util.dt", utcnow=lambda: Uhr.jetzt, parse_datetime=datetime.fromisoformat)

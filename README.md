@@ -2,6 +2,9 @@
 
 YouTube-Kanäle und Playlists in Home Assistant der Reihe nach als Serie schauen: Link einfügen, die Liste beginnt mit der ältesten Folge, ein Tipp startet sie am Fernseher. Beim nächsten Mal geht es mit „Weiterschauen“ an derselben Stelle weiter.
 
+> **Start von Home Assistant (ab 1.20.1):** Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – so hält das
+> Einlesen den Start nicht auf. Ein paar Minuten danach ist alles aktuell.
+
 ## Was die Karte kann
 
 - **Übersicht:** alle Abos in einer Liste mit dem Bild des neuesten Videos und der Zahl nicht gesehener Folgen, mit Suche und Sortierung (A–Z, neuestes oder ältestes nicht gesehenes Video, zuletzt hinzugefügt)

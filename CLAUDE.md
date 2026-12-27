@@ -119,3 +119,17 @@
 - Darauf baut in Home Assistant der gemeinsame Zugangs-Alarm: `binary_sensor.pebs_zugang_youtube` → Handy-Meldung, die
   lauter wird, und Karte auf der Startseite. Beschreibung: `www/peBs-zugaenge/README.md` in Home Assistant. Attribut und
   Werte nicht umbenennen, ohne dort mitzuziehen.
+
+## Zeitgeber erst nach dem Start (ab 1.20.1, gemeinsamer Baustein)
+
+- `nach_start.py` ist in allen Integrationen mit diesem Baustein gleich (Änderungen überall mitziehen): `async_call_later`
+  und `async_track_time_interval` von dort statt aus `homeassistant.helpers.event` nehmen – `tests/test_nach_start.py`
+  prüft das. Die Zeit läuft erst ab dem fertigen Start. Grund: Home Assistant wartet am Ende des Starts auf alle
+  angemeldeten Aufgaben, höchstens 5 Minuten; das Einlesen hielt den Start so lange auf. Auch der erste Lauf beim Start
+  gehört dahin – kein `hass.async_create_task` in `async_start`.
+  Eingebaut in (Stand 27.12.2026): Assistent, Kostenaufstellung, Versicherungen, Strom & Wasser, Gehaltsabrechnungen,
+  Kontoauszüge, Krankenkassenleistungen, Diabetes-Live, Hausanalyse, Garantieablaufliste, Google Play, Laborwerte,
+  Einkäufe, Update-Überwachung, Grundlast, YouTube-Serien, FRITZ!Box-Infos, BVB-Infos, Geräteverwaltung. Bewusst nicht:
+  YourLoops und Medikamente (Alarme und Erinnerungen sollen nach einem Neustart nicht später kommen), Warmwasser und
+  Aquarium (Steuerung), Logs-Auswertung (misst den Start selbst); Fahrtenbuch und Dawarich warten schon selbst mit
+  `async_at_started`; die übrigen haben beim Start keine solche Aufgabe.
