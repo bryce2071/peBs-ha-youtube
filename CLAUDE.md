@@ -40,6 +40,8 @@
 
 ## Funktionen und Versionen
 
+- 1.6 „Nacheinander abspielen“, große Zahl neuer Videos, Abstand in Minuten · 1.7 Abos ohne „Mitspielen“ zählen oben nicht mit · 1.8 Zahl je Abo groß auf farbigem Feld, Zeile hinterlegt (1.10.1 etwas kleiner) · 1.9 Fernbedienung: TV aus, Lautstärke, stumm, vorherige/nächste Folge · 1.10 „Alle als gesehen markieren“ lässt Abos ohne „Mitspielen“ aus, im Abo selbst geht es weiter · 1.11 nacheinander auch auf diesem Gerät.
+- Fernbedienung (`_laeuft`, `_ton`): sichtbar, solange der TV an ist. `tv.ton` ist das Gerät für die Lautstärke (Einstellung „Lautstärke regeln über“, leer: der TV selbst), weil der Ton oft aus einer Soundbar kommt. Bewusst nur − und + statt Schieberegler, damit ein Fehltipp nicht laut wird.
 - 1.12 Warteschlange (Tab „Warteschlange“) und Suche im Fenster „Hinzufügen“ · 1.13 eigene YouTube-Playlists anzeigen, suchen, doppelte finden · 1.14 zusammenführen, umbenennen, löschen, Sicherung · 1.15 mehrere löschen, nicht mehr Verfügbares entfernen · 1.16 einzelne Videos entfernen · 1.17 Zahlen bis zum Eintrag.
 - Anlass der Warteschlange: In der YouTube-App verschwindet „Als Nächstes“ beim Antippen eines anderen Videos, gilt nur auf einem Gerät und hält die Reihenfolge nicht zuverlässig. Anlass der Playlists: dort fehlen Suche und Sortierung, dadurch entstehen doppelte.
 - Doppelte Playlists (`playlists_doppelt`): Name und Inhalt werden getrennt gruppiert, und beim Inhalt muss die kleinere mindestens halb so groß sein wie die größere. Sonst landen Themenlisten mit großen Sammellisten in einer Gruppe.
