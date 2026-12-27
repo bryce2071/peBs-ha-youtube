@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.21.0";
+const VERSION = "1.22.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -43,6 +43,7 @@ const PL_SORTIERUNG = { name: "A–Z", anzahl: "Meiste Videos", neu: "Zuletzt an
 const PL_GRUND = { name: "gleicher Name", aehnlich: "ähnlicher Name", inhalt: "großteils dieselben Videos" };
 const PL_SICHT = { private: "privat", unlisted: "nicht gelistet", public: "öffentlich" };
 // Wohin „Alle Abos“ in der Liste zurückführt
+const ORT = { tv: "Fernseher", geraet: "Dieses Gerät" };
 const RUECKSPRUNG = { herkunft: "Wo ich die Liste verlassen habe", zuletzt: "Zum zuletzt angesehenen Abo" };
 // Sonderzeichen am Anfang zählen beim Sortieren nicht: „{ungeskriptet}“ steht unter U
 const sortierName = (s) => norm(s.name || s.link).replace(/^[^\p{L}\p{N}]+/u, "");
@@ -1511,6 +1512,8 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     this._aboSuche = "";
     this._aboSort = "name";
     try { const g = localStorage.getItem(`${DOMAIN}_sortierung`); if (g in ABO_SORTIERUNG) this._aboSort = g; } catch (_e) { /* ohne Speicher: A–Z */ }
+    this._ort = "tv";
+    try { const o = localStorage.getItem(`${DOMAIN}_ort`); if (o in ORT) this._ort = o; } catch (_e) { /* ohne Speicher: Fernseher */ }
     this._ruecksprung = "herkunft";
     try { const g = localStorage.getItem(`${DOMAIN}_ruecksprung`); if (g in RUECKSPRUNG) this._ruecksprung = g; } catch (_e) { /* ohne Speicher: Herkunft */ }
     this._herkunft = null; // { id, top }: angetippte Zeile der Übersicht und ihre Höhe auf dem Bildschirm
@@ -1951,8 +1954,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   _schlangeDetails(f, i, anzahl) {
     const zu = `data-serie="${esc(f.serie)}" data-folge="${esc(f.id)}"`, weiter = f.stelle > 0 && !f.gesehen;
     const knopf = (aktion, mehr, icon, text, aus) => `<button type="button" class="knopf flach klein" data-aktion="${aktion}" ${zu} ${mehr}${aus ? " disabled" : ""}><ha-icon icon="${icon}"></ha-icon><span>${text}</span></button>`;
-    return `<div class="details">${f.da ? "" : `<p class="leise">Das Video ist bei YouTube oder im Abo nicht mehr da. Am Fernseher wird es übersprungen.</p>`}<div class="knoepfe">${f.da ? `<button type="button" class="knopf" data-pebs-ak data-aktion="s-start" ${zu}><ha-icon icon="mdi:television-play"></ha-icon><span>${weiter ? `Weiter ab ${f.geschaetzt ? "ca. " : ""}${zeit(f.stelle)}` : "Jetzt am Fernseher"}</span></button>${weiter ? `<button type="button" class="knopf flach" data-pebs-ak data-aktion="s-start" data-vorn="1" ${zu}><ha-icon icon="mdi:skip-backward"></ha-icon><span>Von vorn</span></button>` : ""}` : ""}
-      <a class="knopf flach" data-handy="${esc(`${f.serie}|${f.id}`)}" href="${esc(ytLink(f, f.gesehen))}" target="_blank" rel="noopener"><ha-icon icon="mdi:cellphone-play"></ha-icon><span>Auf diesem Gerät</span></a></div>
+    return `<div class="details">${f.da ? "" : `<p class="leise">Das Video ist bei YouTube oder im Abo nicht mehr da. Am Fernseher wird es übersprungen.</p>`}${this._startKnoepfe({ id: f.serie }, f, "s-start", f.da)}
       <div class="knoepfe">${knopf("s-platz", `data-platz="1" data-wert="oben"`, "mdi:arrow-collapse-up", "Ganz nach oben", !i)}${knopf("s-platz", `data-platz="${i}" data-wert="hoch"`, "mdi:arrow-up", "Nach oben", !i)}${knopf("s-platz", `data-platz="${i + 2}" data-wert="runter"`, "mdi:arrow-down", "Nach unten", i === anzahl - 1)}${knopf("s-platz", `data-platz="${anzahl}" data-wert="ende"`, "mdi:arrow-collapse-down", "Ans Ende", i === anzahl - 1)}</div>
       <div class="knoepfe">${f.da && !f.gesehen ? knopf("folge", `data-feld-name="gesehen" data-wert="1"`, "mdi:check", "Gesehen") : ""}${this._d.serien.some((s) => s.id === f.serie) ? knopf("serie", "", "mdi:youtube-subscription", "Zum Abo") : ""}</div></div>`;
   }
@@ -2341,12 +2343,16 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     return `${stand}<div class="weiter"><div class="gross"><img src="${bild(f.id)}" alt="" loading="lazy">${this._balken(f)}</div><div class="w-text"><small>${f.stelle ? "Weiterschauen" : "Nächste Folge"} · Folge ${f.nr}</small><b>${esc(f.titel)}</b><small>${datum(f.datum)} · ${dauerText(f)}</small>${this._startKnoepfe(s, f)}</div></div>`;
   }
 
-  _startKnoepfe(s, f) {
-    const zu = `data-serie="${esc(s.id)}" data-folge="${esc(f.id)}"`;
-    const weiter = f.stelle > 0 && !f.gesehen;
-    return `<div class="knoepfe"><button type="button" class="knopf" data-aktion="start" ${zu}><ha-icon icon="mdi:television-play"></ha-icon><span>${weiter ? `Weiter ab ${f.geschaetzt ? "ca. " : ""}${zeit(f.stelle)}` : "Am Fernseher starten"}</span></button>
-      ${weiter ? `<button type="button" class="knopf flach" data-aktion="start" data-vorn="1" ${zu}><ha-icon icon="mdi:skip-backward"></ha-icon><span>Von vorn</span></button>` : ""}
-      <a class="knopf flach" data-handy="${esc(`${s.id}|${f.id}`)}" href="${esc(ytLink(f, f.gesehen))}" target="_blank" rel="noopener"><ha-icon icon="mdi:cellphone-play"></ha-icon><span>Auf diesem Gerät</span></a></div>`;
+  /* Beide Ziele nebeneinander, das auf diesem Gerät bevorzugte zuerst und gefüllt; „Von vorn“ gehört zum bevorzugten */
+  _startKnoepfe(s, f, aktion = "start", tv = true) {
+    const zu = `data-serie="${esc(s.id)}" data-folge="${esc(f.id)}"`, handy = `data-handy="${esc(`${s.id}|${f.id}`)}"`;
+    const weiter = f.stelle > 0 && !f.gesehen, ab = weiter ? ` ab ${f.geschaetzt ? "ca. " : ""}${zeit(f.stelle)}` : "";
+    const hier = this._ort === "geraet" || !tv;
+    const amTv = (flach, vorn, icon, text) => `<button type="button" class="knopf${flach ? " flach" : ""}" data-pebs-ak data-aktion="${aktion}"${vorn ? ` data-vorn="1"` : ""} ${zu}><ha-icon icon="${icon}"></ha-icon><span>${text}</span></button>`;
+    const amGeraet = (flach, vorn, icon, text) => `<a class="knopf${flach ? " flach" : ""}" ${handy} href="${esc(ytLink(f, vorn || f.gesehen))}" target="_blank" rel="noopener"><ha-icon icon="${icon}"></ha-icon><span>${text}</span></a>`;
+    const ziele = [tv ? amTv(hier, false, "mdi:television-play", `Am Fernseher${ab}`) : "", amGeraet(!hier, false, "mdi:cellphone-play", `Auf diesem Gerät${ab}`)];
+    if (hier) ziele.reverse();
+    return `<div class="knoepfe">${ziele.join("")}${weiter ? (hier ? amGeraet : amTv)(true, true, "mdi:skip-backward", "Von vorn") : ""}</div>`;
   }
 
   _leiste(s, folgen) {
@@ -2445,6 +2451,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <label>Lautstärke regeln über ${wahl("tv_ton", tv.ton === tv.start ? "" : tv.ton, tvListe(tv.auswahl_ton.filter((x) => x.id !== tv.start)), "Fernseher selbst")}</label>
       ${admin ? `<div class="knoepfe"><button type="button" class="knopf klein" data-aktion="tv">Speichern</button></div>` : ""}</section>
       ${this._handyWahl(admin)}
+      <section><h3>Abspielen auf</h3><p>Dieser Knopf steht bei jeder Folge vorn und ist farbig, „Von vorn“ gehört dazu:</p><div class="chips">${Object.entries(ORT).map(([id, text]) => `<button type="button" class="chip${this._ort === id ? " an" : ""}" data-aktion="ort" data-wert="${id}" aria-pressed="${this._ort === id}">${text}</button>`).join("")}</div><p class="leise">Gilt sofort und nur für dieses Gerät. Der andere Knopf steht immer daneben.</p></section>
       <section><h3>Standardansicht</h3><p>Beim Öffnen zeigt ein Abo diese Folgen:</p><div class="chips">${Object.entries(FILTER).map(([id, text]) => `<button type="button" class="chip${d.filter === id ? " an" : ""}" data-aktion="standard" data-wert="${id}" aria-pressed="${d.filter === id}"${admin ? "" : " disabled"}>${text}</button>`).join("")}</div><p class="leise">Gilt für alle Abos und auf allen Geräten.${admin ? "" : " Ändern kann das nur ein Administrator."}</p></section>
       ${this._config?.serie ? "" : `<section><h3>Zurück zur Übersicht</h3><p>„Alle Abos“ führt in der Liste zurück an diese Stelle:</p><div class="chips">${Object.entries(RUECKSPRUNG).map(([id, text]) => `<button type="button" class="chip${this._ruecksprung === id ? " an" : ""}" data-aktion="ruecksprung" data-wert="${id}" aria-pressed="${this._ruecksprung === id}">${text}</button>`).join("")}</div><p class="leise">Gilt sofort und nur für dieses Gerät.</p></section>`}`;
   }
@@ -2459,7 +2466,10 @@ class PebsYoutubeSerienKarte extends HTMLElement {
 
   _erklaerungen() {
     const e = (id, titel, html) => `<details class="erkl" data-offen="e-${id}"${this._offen.has(`e-${id}`) ? " open" : ""}><summary><ha-icon icon="mdi:information-outline"></ha-icon><span>${titel}</span></summary><div>${html}</div></details>`;
-    return e("abos", "Übersicht der Abos", `<ul>
+    return e("ort", "Am Fernseher oder auf diesem Gerät? (neu in 1.22)", `<ul>
+      <li>Bei jeder Folge stehen beide Knöpfe nebeneinander: <b>Am Fernseher</b> und <b>Auf diesem Gerät</b>. Ist sie angefangen, steht bei beiden die Stelle dabei, z. B. „ab 0:56“ – beide machen dort weiter.</li>
+      <li>Welcher vorn steht, stellst du unter Zahnrad → „Abspielen auf“ ein, für jedes Handy und Tablet einzeln.</li></ul>`)
+      + e("abos", "Übersicht der Abos", `<ul>
       <li><b>Nach einem Neustart (neu in 1.20.1):</b> Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – ein paar Minuten danach ist alles aktuell. So hält das Einlesen den Start nicht auf.</li>
       <li><b>Zuletzt aktualisiert (neu in 1.18):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.</li>
       <li>Jede Zeile ist ein Abo mit dem Bild seines neuesten Videos, bei den beiden „ungesehen“-Sortierungen mit dem Video, nach dem sortiert ist. Antippen öffnet das Abo.</li>
@@ -2533,7 +2543,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li><b>Neu in 1.2:</b> Bei Kanälen werden nur noch die neuen Videos geholt, mehrere Abos gleichzeitig. Die ganze Liste kommt etwa alle 1 bis 2 Wochen dran, dann verschwinden auch gelöschte Videos. Playlists werden immer ganz geholt.</li></ul>`)
       + e("tv", "Wie funktioniert das Weiterschauen?", `<ul>
       <li><b>Am Fernseher starten</b> schaltet den Fernseher bei Bedarf ein und öffnet die Folge in seiner YouTube-App – mit dem Konto, das dort angemeldet ist.</li>
-      <li>Während der Wiedergabe merkt sich Home Assistant alle 15 Sekunden die Stelle. Wer mittendrin ausschaltet, macht mit „Weiter ab …“ dort weiter.</li>
+      <li>Während der Wiedergabe merkt sich Home Assistant alle 15 Sekunden die Stelle. Wer mittendrin ausschaltet, macht mit „Am Fernseher ab …“ dort weiter.</li>
       <li>Sind höchstens die letzten 5 % übrig (höchstens 90 Sekunden), gilt die Folge als gesehen und die nächste rückt nach.</li>
       <li>Auch Folgen, die du mit der Fernbedienung startest, werden an Titel und Länge erkannt.</li>
       <li>„ca.“ heißt: Der Fernseher hat die Stelle nicht gemeldet, sie ist aus der Laufzeit geschätzt.</li></ul>`)
@@ -2543,7 +2553,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li>Folge antippen: starten, abhaken, „Bis hier alles gesehen“, auslassen, Stelle von Hand setzen oder „Serie beginnt hier“ – alles davor wird dann ausgelassen.</li>
       <li>Ausgelassenes steht unter „Ausgelassen“ und lässt sich dort wieder aufnehmen. Neue Folgen kommen mit jeder Aktualisierung dazu.</li></ul>`)
       + e("geraet", "Auf dem Handy oder im Auto", `<p>„Auf diesem Gerät“ öffnet die Folge an der gespeicherten Stelle in der YouTube-App. Mit YouTube Premium läuft der Ton auch bei ausgeschaltetem Bildschirm weiter, im Auto über Bluetooth.</p><ul>
-      <li><b>Stelle kommt von selbst zurück (neu in 1.21):</b> Hörst oder schaust du auf einem ausgewählten Handy oder Tablet, merkt sich Home Assistant die Stelle. Am Fernseher geht es mit „Weiter ab …“ dort weiter, zu Ende gehörte Folgen werden abgehakt.</li>
+      <li><b>Stelle kommt von selbst zurück (neu in 1.21):</b> Hörst oder schaust du auf einem ausgewählten Handy oder Tablet, merkt sich Home Assistant die Stelle. Am Fernseher geht es mit „Am Fernseher ab …“ dort weiter, zu Ende gehörte Folgen werden abgehakt.</li>
       <li>Welche Geräte mitzählen, stellst du unter Zahnrad → „Handys und Tablets“ ein. Nötig ist dort der Sensor „Media session“ der Home-Assistant-App.</li>
       <li>Erkannt werden auch Folgen, die du direkt in der YouTube-App startest – an Titel und Länge, manchmal erst nach einigen Minuten. Über „Auf diesem Gerät“ geht es schneller.</li>
       <li>Während der Wiedergabe fragt Home Assistant jede Minute nach. Dazu muss das Handy Home Assistant erreichen, unterwegs also mit Verbindung nach Hause. Reißt sie ab, gilt die zuletzt gemeldete Stelle.</li>
@@ -2734,7 +2744,11 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     }
     else if (a === "serie") { this._herkunft = this._tab !== "abos" ? null : { id: serie, top: el.getBoundingClientRect().top }; this._gehe("abos", serie); }
     else if (a === "blaettern") { if (serie) this._gehe("abos", serie); }
-    else if (a === "ruecksprung") {
+    else if (a === "ort") {
+      this._ort = el.dataset.wert;
+      try { localStorage.setItem(`${DOMAIN}_ort`, this._ort); } catch (_e) { /* gilt dann nur bis zum Neuladen */ }
+      this._render();
+    } else if (a === "ruecksprung") {
       this._ruecksprung = el.dataset.wert;
       try { localStorage.setItem(`${DOMAIN}_ruecksprung`, this._ruecksprung); } catch (_e) { /* gilt dann nur bis zum Neuladen */ }
       this._render();
