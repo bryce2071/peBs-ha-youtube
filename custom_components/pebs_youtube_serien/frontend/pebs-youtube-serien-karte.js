@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.18.0";
+const VERSION = "1.18.1";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2484,6 +2484,12 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li><b>Standardansicht (neu in 1.6):</b> Unter Zahnrad in der Übersicht legst du fest, ob ein Abo mit „Offen“, „Alle“ oder „Gesehen“ aufgeht.</li>
       <li>Ausgelassenes, z. B. Shorts, steht weiterhin nur unter „Ausgelassen“.</li>
       <li>In deinen eigenen Listen ist Nichtgesehenes unter „Alle“ genauso markiert.</li></ul>`)
+      + e("ausgelassen", "Was heißt „Ausgelassen“? (neu in 1.18.1)", `<p>Ausgelassene Videos gehören nicht zur Serie: Sie werden nie als nächste Folge vorgeschlagen und zählen bei „Offen“, „Gesehen“ und „Alle“ nicht mit. Der Grund steht bei jedem Video neben dem Datum:</p><ul>
+      <li><b>Short:</b> ein Kurzvideo von YouTube, oder das Video ist höchstens 60 Sekunden lang. Passiert automatisch.</li>
+      <li><b>von Hand:</b> Du hast bei der Folge auf „Auslassen“ getippt.</li>
+      <li><b>vor dem Serienstart:</b> Das Video kommt vor der Folge, bei der du „Serie beginnt hier“ gewählt hast.</li>
+      <li><b>Titelwort:</b> Im Titel steht ein Wort, das du im Zahnrad des Abos ausgeschlossen hast.</li>
+      <li><b>Wieder aufnehmen:</b> einzeln unter „Ausgelassen“ antippen → „In die Serie aufnehmen“. Alle Shorts eines Abos: im Abo Zahnrad → „Shorts mitzählen“ → speichern.</li></ul>`)
       + e("suche", "Video in einem Abo suchen (neu in 1.4)", `<ul>
       <li>„Folge suchen“ über der Folgenliste durchsucht Titel und ab 3 Zeichen auch die <b>Beschreibungen</b>. Bei mehreren Wörtern müssen alle vorkommen, die Reihenfolge ist egal.</li>
       <li>Steht ein Wort nur in der Beschreibung, zeigt die Zeile die Fundstelle.</li>

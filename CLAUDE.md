@@ -40,6 +40,8 @@
 
 ## Funktionen und Versionen
 
+- 1.5 Filter „Alle“ (`_liste`, `_leiste`): Offenes und Gesehenes zusammen in der Sortierung des Abos, ohne Ausgelassenes. Nichtgesehenes trägt dort `.neu` (farbiger Hintergrund, Balken links) und `.marke` („Neu“, mit gespeicherter Stelle „Angefangen“), auch in eigenen Listen (`_zeile`).
+- „Ausgelassen“ (`weg` in `logik.serie_ansicht`), Gründe in dieser Rangfolge: „von Hand“, „vor dem Serienstart“, „Short“ (Shorts-Liste des Kanals oder höchstens `SHORT_SEKUNDEN`), „Titelwort“. Zählt nirgends mit. Von Hand aufgenommen (`uebersprungen` = False) schlägt alle anderen Gründe. Seit 1.18.1 in der Karte erklärt; kommt ein Grund dazu, dort ergänzen.
 - 1.6 „Nacheinander abspielen“, große Zahl neuer Videos, Abstand in Minuten · 1.7 Abos ohne „Mitspielen“ zählen oben nicht mit · 1.8 Zahl je Abo groß auf farbigem Feld, Zeile hinterlegt (1.10.1 etwas kleiner) · 1.9 Fernbedienung: TV aus, Lautstärke, stumm, vorherige/nächste Folge · 1.10 „Alle als gesehen markieren“ lässt Abos ohne „Mitspielen“ aus, im Abo selbst geht es weiter · 1.11 nacheinander auch auf diesem Gerät.
 - Fernbedienung (`_laeuft`, `_ton`): sichtbar, solange der TV an ist. `tv.ton` ist das Gerät für die Lautstärke (Einstellung „Lautstärke regeln über“, leer: der TV selbst), weil der Ton oft aus einer Soundbar kommt. Bewusst nur − und + statt Schieberegler, damit ein Fehltipp nicht laut wird.
 - Seit 1.6 außerdem: Dauer und Restdauer je Folge, Zeitpunkt der letzten Aktualisierung, Haken „Mitspielen“ und die Standardansicht: `daten["filter"]` (`FILTER` in `const.py`), gilt für alle Abos und Geräte, ändern nur Administratoren. In der Karte gilt sie, solange `_filterFrei` ist, also bis man im Abo selbst einen Filter antippt.
