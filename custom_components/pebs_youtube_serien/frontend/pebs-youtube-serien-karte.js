@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.18.1";
+const VERSION = "1.19.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -34,7 +34,9 @@ const GERAET_HOECHSTENS = 50; // mehr Videos nimmt YouTube in einem Link nicht a
 /* Mehrere Folgen nacheinander in der YouTube-App; eine einzelne geht an ihrer Stelle weiter */
 const ytReihe = (folgen) => (folgen.length === 1 ? ytLink(folgen[0]) : `https://www.youtube.com/watch_videos?video_ids=${folgen.slice(0, GERAET_HOECHSTENS).map((f) => encodeURIComponent(f.id)).join(",")}`);
 const zahl = (n) => (Number(n) || 0).toLocaleString("de-DE");
-const ABO_SORTIERUNG = { name: "A–Z", video: "Neuestes Video", neu: "Hinzugefügt" };
+const ABO_SORTIERUNG = { name: "A–Z", video: "Neuestes ungesehen", alt: "Ältestes ungesehen", neu: "Hinzugefügt" };
+// Diese Sortierungen richten sich nach einer noch nicht gesehenen Folge und zeigen sie auch in der Zeile
+const SORT_FOLGE = { video: "offen_neu", alt: "offen_alt" };
 const FILTER = { offen: "Offen", alle: "Alle", gesehen: "Gesehen" };
 const LISTEN_SORTIERUNG = { dazu: "Zuletzt hinzugefügt", neu: "Neueste", alt: "Älteste" };
 const PL_SORTIERUNG = { name: "A–Z", anzahl: "Meiste Videos", neu: "Zuletzt angelegt" };
@@ -1872,8 +1874,12 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     const nachName = (a, b) => sortierName(a).localeCompare(sortierName(b), "de", { numeric: true });
     let liste = alle.filter((s) => !such || norm(s.name || s.link).includes(such));
     if (this._aboSort === "neu") liste.reverse(); // gespeichert sind sie in der Reihenfolge des Hinzufügens
-    else liste = liste.sort(this._aboSort === "video" ? (a, b) => (b.neueste?.datum || "").localeCompare(a.neueste?.datum || "") || nachName(a, b)
-      : (a, b) => (buchstabe(a) === "0–9" ? 1 : 0) - (buchstabe(b) === "0–9" ? 1 : 0) || nachName(a, b));
+    else if (SORT_FOLGE[this._aboSort]) {
+      // Abos ohne offene Folge ans Ende, dort nach dem neuesten Video
+      const feld = SORT_FOLGE[this._aboSort], tag = (f) => f?.datum || "", nachDatum = (x, y) => tag(x).localeCompare(tag(y));
+      liste.sort((a, b) => (a[feld] ? 0 : 1) - (b[feld] ? 0 : 1)
+        || (a[feld] && this._aboSort === "alt" ? nachDatum(a[feld], b[feld]) : a[feld] ? nachDatum(b[feld], a[feld]) : nachDatum(b.neueste, a.neueste)) || nachName(a, b));
+    } else liste.sort((a, b) => (buchstabe(a) === "0–9" ? 1 : 0) - (buchstabe(b) === "0–9" ? 1 : 0) || nachName(a, b));
     return liste;
   }
 
@@ -1881,7 +1887,8 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     if (!this._serien().length) return this._liste(null);
     const liste = this._aboListe();
     if (!liste.length) return `<p class="leise">Kein passendes Abo.</p>`;
-    const gruppe = { name: buchstabe, video: (s) => zeitraum(s.neueste?.datum || ""), neu: () => "" }[this._aboSort];
+    const fertig = (s) => (s.anzahl ? "Alles gesehen" : "Ohne Video");
+    const gruppe = { name: buchstabe, video: (s) => (s.offen_neu ? zeitraum(s.offen_neu.datum) : fertig(s)), alt: (s) => (s.offen_alt ? String(new Date(s.offen_alt.datum).getFullYear()) : fertig(s)), neu: () => "" }[this._aboSort];
     let letzte = "";
     return `<div class="abos">${liste.map((s) => { const g = gruppe(s), kopf = g !== letzte ? `<h3 class="gruppe">${esc(g)} ${this._neuChip(liste.filter((x) => gruppe(x) === g))}</h3>` : ""; letzte = g; return kopf + this._aboZeile(s); }).join("")}</div>`;
   }
@@ -1893,7 +1900,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   }
 
   _aboZeile(s) {
-    const offen = s.anzahl - s.gesehen, n = s.neueste;
+    const offen = s.anzahl - s.gesehen, n = s[SORT_FOLGE[this._aboSort]] || s.neueste;
     const unten = s.fehler ? `<small class="rot">${esc(s.fehler)}</small>`
       : n ? `<small class="eine">${esc(n.titel)}</small><small>${datum(n.datum)}${offen ? ` · noch ${spanne(s.rest_sekunden)}` : ""}${this._aboSort === "neu" && s.hinzugefuegt ? ` · hinzugefügt ${datum(s.hinzugefuegt)}` : ""}</small>`
         : `<small>${s.holt || s.wartet ? (this._d.schluessel ? "Folgen werden geladen …" : "wartet auf den Schlüssel") : "Keine Folgen gefunden"}</small>`;
@@ -2432,12 +2439,13 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     const e = (id, titel, html) => `<details class="erkl" data-offen="e-${id}"${this._offen.has(`e-${id}`) ? " open" : ""}><summary><ha-icon icon="mdi:information-outline"></ha-icon><span>${titel}</span></summary><div>${html}</div></details>`;
     return e("abos", "Übersicht der Abos", `<ul>
       <li><b>Zuletzt aktualisiert (neu in 1.18):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.</li>
-      <li>Jede Zeile ist ein Abo mit dem Bild seines neuesten Videos. Antippen öffnet das Abo.</li>
+      <li>Jede Zeile ist ein Abo mit dem Bild seines neuesten Videos, bei den beiden „ungesehen“-Sortierungen mit dem Video, nach dem sortiert ist. Antippen öffnet das Abo.</li>
       <li><b>Blättern (neu in 1.3):</b> Im Abo stehen oben links das vorherige und oben rechts das nächste Abo – in der eingestellten Sortierung. Ist eine Abo-Suche eingetragen, blätterst du nur durch deren Treffer.</li>
       <li><b>Zurück (neu in 1.3):</b> „Alle Abos“ führt genau an die Stelle der Liste, an der du sie verlassen hast. Unter Zahnrad → „Zurück zur Übersicht“ kannst du stattdessen das zuletzt angesehene Abo wählen.</li>
       <li><b>Große Zahl oben (neu in 1.6):</b> so viele Videos hast du in allen Abos zusammen noch nicht gesehen, dazu ihre gesamte Dauer. <b>Neu in 1.7:</b> Abos, bei denen im Zahnrad „Mitspielen …“ ausgeschaltet ist, zählen hier nicht mit. Darunter steht, wie viele das sind; ihre eigene Zahl neben dem Namen bleibt.</li>
       <li><b>Zahl neben dem Namen:</b> so viele Folgen hast du noch nicht gesehen. <b>Neu in 1.8:</b> groß auf farbigem Feld, die ganze Zeile ist farbig hinterlegt. Eine 0 bleibt klein und grau. Ausgelassenes, z. B. Shorts, zählt nicht mit.</li>
-      <li><b>Sortieren:</b> „A–Z“ mit Buchstaben als Zwischenüberschrift (Sonderzeichen am Anfang zählen nicht), „Neuestes Video“ oder „Hinzugefügt“ (zuletzt hinzugefügte oben). Die Auswahl merkt sich dieses Gerät.</li>
+      <li><b>Sortieren:</b> „A–Z“ mit Buchstaben als Zwischenüberschrift (Sonderzeichen am Anfang zählen nicht), „Neuestes ungesehen“, „Ältestes ungesehen“ oder „Hinzugefügt“ (zuletzt hinzugefügte oben). Die Auswahl merkt sich dieses Gerät.</li>
+      <li><b>Nach ungesehenen Videos sortieren (neu in 1.19):</b> „Neuestes ungesehen“ stellt das Abo mit dem jüngsten noch nicht gesehenen Video nach oben, „Ältestes ungesehen“ das mit dem ältesten (nach Jahren gruppiert). Abos, in denen du alles gesehen hast, stehen am Ende. Ausgelassenes zählt nicht.</li>
       <li><b>Alle als gesehen markieren:</b> in der Übersicht für alle Abos, im Abo nur für dieses. <b>Neu in 1.10:</b> Abos, bei denen im Zahnrad „Mitspielen …“ ausgeschaltet ist, bleiben in der Übersicht unberührt. Danach zählt die Zahl neben dem Namen nur noch neue Videos. „Alle als ungesehen markieren“ (neu in 1.4) macht im Abo das Gegenteil. 10 Minuten lang lässt sich beides zurücknehmen, solange Home Assistant nicht neu startet.</li></ul>`)
       + e("schlange", "Warteschlange (neu in 1.12)", `<ul>
       <li>Ersetzt „Als Nächstes abspielen“ der YouTube-App. Sie liegt in Home Assistant und ist deshalb auf Handy und Tablet dieselbe. Tippst du aus Versehen ein anderes Video an, bleibt sie, wie sie ist.</li>

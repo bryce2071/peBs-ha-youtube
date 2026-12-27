@@ -232,6 +232,9 @@ def serie_ansicht(serie: dict[str, Any]) -> dict[str, Any]:
     elif naechste is None:
         naechste = next((f for f in drin[letzte[1] + 1:] if not f["gesehen"]), None) or (offen[0] if offen else None)
     neueste = max(drin or folgen, key=lambda f: f["datum"], default=None)
+    # Für die Sortierung der Übersicht: jüngste und älteste noch nicht gesehene Folge (ohne Ausgelassenes)
+    offen_neu = max(offen, key=lambda f: f["datum"], default=None)
+    offen_alt = min(offen, key=lambda f: f["datum"], default=None)
     return {"id": serie["id"], "name": serie.get("name") or "", "link": serie.get("link") or "",
             "bild": serie.get("bild") or "", "art": serie.get("art") or "",
             "kanal_id": (serie.get("quelle") or {}).get("kanal_id") or "", "wartet": bool(serie.get("wartet")),
@@ -240,6 +243,7 @@ def serie_ansicht(serie: dict[str, Any]) -> dict[str, Any]:
             "ohne_worte": serie.get("ohne_worte") or [], "in_allen": serie.get("in_allen", True),
             "zuletzt": serie.get("zuletzt") or "", "folgen": folgen,
             "hinzugefuegt": serie.get("hinzugefuegt") or "", "neueste": neueste, "naechste_folge": naechste,
+            "offen_neu": offen_neu, "offen_alt": offen_alt,
             "naechste": naechste["id"] if naechste else "", "anzahl": len(drin), "gesehen": len(drin) - len(offen),
             "rest_sekunden": sum(max(0, f["dauer"] - f["stelle"]) for f in offen)}
 

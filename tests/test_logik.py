@@ -50,6 +50,19 @@ def test_naechste_folge():
     assert logik.serie_ansicht(s)["naechste"] == "video___005"
 
 
+def test_neueste_und_aelteste_offene():
+    for reihenfolge in ("datum", "datum_neu"):
+        folgen = logik.sortieren([folge(n) for n in range(1, 8)], reihenfolge)
+        s = serie(folgen=folgen, reihenfolge=reihenfolge, start_ab="video___002", ohne_worte=["Folge 6"])
+        s["stand"] = {"video___002": {"gesehen": True}, "video___007": {"gesehen": True}}
+        a = logik.serie_ansicht(s)
+        assert (a["offen_neu"]["id"], a["offen_alt"]["id"], a["neueste"]["id"]) == (
+            "video___005", "video___003", "video___007")
+        s["stand"] = {f["id"]: {"gesehen": True} for f in folgen}
+        a = logik.serie_ansicht(s)
+        assert a["offen_neu"] is None and a["offen_alt"] is None
+
+
 def test_erkennen():
     f = folge(1)
     assert logik.passt(f, TvStand("playing", "Episode 1", 1201.4, 0, "YouTube"))

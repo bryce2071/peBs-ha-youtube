@@ -52,6 +52,7 @@
 - Seit 1.6 außerdem: Dauer und Restdauer je Folge, Zeitpunkt der letzten Aktualisierung, Haken „Mitspielen“ und die Standardansicht: `daten["filter"]` (`FILTER` in `const.py`), gilt für alle Abos und Geräte, ändern nur Administratoren. In der Karte gilt sie, solange `_filterFrei` ist, also bis man im Abo selbst einen Filter antippt.
 - Wünsche dazu, die bleiben: Bilder gesehener Folgen nicht abdunkeln – der farbige Hintergrund der neuen reicht. Die ungesehenen Videos in der Übersicht als Anzahl zeigen, nicht als eigenen Reiter.
 - 1.12 Warteschlange (Tab „Warteschlange“) und Suche im Fenster „Hinzufügen“ · 1.13 eigene YouTube-Playlists anzeigen, suchen, doppelte finden · 1.14 zusammenführen, umbenennen, löschen, Sicherung · 1.15 mehrere löschen, nicht mehr Verfügbares entfernen · 1.16 einzelne Videos entfernen · 1.17 Zahlen bis zum Eintrag.
+- 1.19 Übersicht nach ungesehenen Videos sortieren (`SORT_FOLGE`, `_aboListe`), ersetzt „Neuestes Video“: „Neuestes ungesehen“ (Schlüssel weiter `video`, damit die je Gerät gespeicherte Wahl gilt) und „Ältestes ungesehen“ (`alt`, nach Jahren gruppiert). Grundlage sind `offen_neu` und `offen_alt` aus `logik.serie_ansicht`, ohne Ausgelassenes. Die Zeile zeigt das Video, nach dem sortiert ist. Abos ohne offene Folge stehen am Ende unter „Alles gesehen“, dort das neueste Video zuerst. Abos ohne „Mitspielen“ werden mitsortiert.
 - Anlass der Warteschlange: In der YouTube-App verschwindet „Als Nächstes“ beim Antippen eines anderen Videos, gilt nur auf einem Gerät und hält die Reihenfolge nicht zuverlässig. Anlass der Playlists: dort fehlen Suche und Sortierung, dadurch entstehen doppelte.
 - Doppelte Playlists (`playlists_doppelt`): Name und Inhalt werden getrennt gruppiert, und beim Inhalt muss die kleinere mindestens halb so groß sein wie die größere. Sonst landen Themenlisten mit großen Sammellisten in einer Gruppe.
 - Google-Zugang: „Persönlicher Modus“ nimmt nur ein neues Projekt („personal-mode-app“), nicht das mit dem YouTube-Schlüssel. Dort muss die YouTube Data API v3 eigens aktiviert werden. Kontingent 10.000 Punkte am Tag, jede Änderung kostet 50.
@@ -61,7 +62,7 @@
 - Eigene Android-App (APK nur für den eigenen Gebrauch, nicht im Store) mit Home Assistant als Datenbasis; die Integration bleibt. Bauen über GitHub Actions. Vorher mit einer kleinen Test-App klären, ob im eingebetteten Player trotz Premium Werbung läuft und ob er im Hintergrund spielt – beides vermutet, nicht geprüft.
 - Podcast-Betrieb ohne Bild für Handy und Auto. Den Ton herunterzuladen ist nach den YouTube-Bedingungen nicht erlaubt.
 - Die Stelle vom Handy oder Tablet kommt nicht zurück, wenn dort die YouTube-App spielt.
-- Sortierung der Abos nach neuestem oder ältestem ungesehenen Video überzeugt in der Praxis noch nicht; andere Lösung willkommen.
+- Sortierung der Abos nach neuestem oder ältestem ungesehenen Video: Der Nutzer war am 26.12.2026 von der Lösung noch nicht überzeugt. Umgesetzt ist sie erst seit 1.19; ob sie so passt, ist offen, eine andere Lösung ist willkommen.
 
 ## Öffentliches Repo
 
