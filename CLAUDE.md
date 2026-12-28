@@ -170,3 +170,7 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Ohne ✕ bleiben Datum und Uhrzeit, Haken, Schieber und Dateiauswahl, schreibgeschützte Felder und Felder mit
   `data-pebs-x="aus"` – für Felder mit eigenem Knopf zum Leeren (hier keins).
 - Erklärt zugeklappt unter „Video in einem Abo suchen“ (Punkt „✕ zum Leeren“, seit 1.22.2).
+
+## Gemeinsame Bausteine (Stand 28.12.2026)
+
+- `PebsPosition` ab 1.22.3 (28.12.2026) wieder gleich wie in allen peBs-Karten (aus peBs Einkäufe): fängt `wurzel.innerHTML = …` ab und hält die Höhe der Karte, bis die neue `ha-card` ihren Inhalt zeigt; beim Tippen gelten zuerst Elemente mit `data-…`/`id`, dann erst Klassen.
