@@ -169,4 +169,4 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   kommen an.
 - Ohne ✕ bleiben Datum und Uhrzeit, Haken, Schieber und Dateiauswahl, schreibgeschützte Felder und Felder mit
   `data-pebs-x="aus"` – für Felder mit eigenem Knopf zum Leeren (hier keins).
-- In der Karte nicht eigens erklärt.
+- Erklärt zugeklappt unter „Video in einem Abo suchen“ (Punkt „✕ zum Leeren“, seit 1.22.2).
