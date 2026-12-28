@@ -47,6 +47,7 @@ from .const import (
     PLAYLISTS_STUNDEN,
     REIHE_ENDE_SEKUNDEN,
     REIHE_GEDULD_SEKUNDEN,
+    OFFENE_HOECHSTENS,
     RUECKGAENGIG_MINUTEN,
     SCHLANGE,
     SCHLANGE_HOECHSTENS,
@@ -196,7 +197,7 @@ class SerienKern:
                 "laeuft": {**l, "nachbarn": self._nachbar_titel(l["serie"], l["folge"])} if (l := self.laeuft) else None,
                 "serien": [self._kurz(x) for x in self.daten["serien"]],
                 "rueckgaengig": {"serie": rueck["serie"], "anzahl": len(rueck["alt"]),
-                                 "gesehen": rueck["gesehen"],
+                                 "gesehen": rueck["gesehen"], "titel": rueck.get("titel", ""),
                                  "bis": (rueck["zeit"] + timedelta(minutes=RUECKGAENGIG_MINUTEN)).isoformat()}
                 if rueck else None,
                 "schlange": {"videos": self._videos({"videos": self.daten["schlange"]}),
@@ -228,6 +229,13 @@ class SerienKern:
 
     def _offene(self, serien: list[dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         return [(s, f) for s in serien for f in self._ansicht(s)["folgen"] if not f["weg"] and not f["gesehen"]]
+
+    @property
+    def offene_videos(self) -> dict[str, Any]:
+        """Für „Einzelne Videos“: dieselben Videos, die auch die Zahl der neuen in der Übersicht zählt."""
+        alle = sorted(self._offene(self._reihe_serien("")), key=lambda x: x[1]["datum"], reverse=True)
+        return {"anzahl": len(alle), "videos": [{**f, "serie": s["id"], "abo": s.get("name") or "", "stern": bool(s.get("stern"))}
+                                                for s, f in alle[:OFFENE_HOECHSTENS]]}
 
     def _index(self, serie: dict[str, Any]) -> dict[str, dict[str, Any]]:
         voll = self._ansicht(serie)
@@ -1310,6 +1318,8 @@ class SerienKern:
             serie["shorts"] = bool(d["shorts"])
         if "in_allen" in d:
             serie["in_allen"] = bool(d["in_allen"])
+        if "stern" in d:
+            serie["stern"] = bool(d["stern"])
         if "ohne_worte" in d:
             worte = d["ohne_worte"]
             worte = worte.split(",") if isinstance(worte, str) else worte or []
@@ -1371,7 +1381,11 @@ class SerienKern:
         elif not werte:
             raise ServiceValidationError("Es wurde nichts zum Ändern angegeben.")
         if werte:
+            vorher = (serie.get("stand") or {}).get(folge["id"])
+            vorher = dict(vorher) if vorher is not None else None
             self._stand_setzen(serie["id"], folge["id"], **werte)
+            if werte.get("gesehen") and not (vorher or {}).get("gesehen") and serie["id"] != EINZELN:
+                self._einzeln_merken(serie, folge, vorher)
         s = self._sitzung
         if s and s.folge == folge["id"] and ("gesehen" in d or "stelle" in d or d.get("bis_hier_gesehen")):
             s.fertig = True  # von Hand gesetzt gilt – die laufende Wiedergabe überschreibt es nicht mehr
@@ -1414,6 +1428,15 @@ class SerienKern:
             self._voll.clear()
             self._speichern(bald=True)
         return {"anzahl": len(alt)}
+
+    def _einzeln_merken(self, serie: dict[str, Any], folge: dict[str, Any], vorher: dict[str, Any] | None) -> None:
+        """Auch ein einzeln abgehaktes Video lässt sich zurücknehmen – aber nie auf Kosten von „Alle als gesehen“."""
+        jetzt = dt_util.utcnow()
+        r = self._rueck
+        if r and not r.get("titel") and jetzt - r["zeit"] <= timedelta(minutes=RUECKGAENGIG_MINUTEN):
+            return
+        self._rueck = {"serie": serie["id"], "zeit": jetzt, "marke": serie["stand"][folge["id"]]["zeit"],
+                       "alt": [(serie["id"], folge["id"], vorher)], "gesehen": True, "titel": folge["titel"]}
 
     def _alle_gesehen_zurueck(self) -> dict[str, Any]:
         rueck, self._rueck = self._rueck, None

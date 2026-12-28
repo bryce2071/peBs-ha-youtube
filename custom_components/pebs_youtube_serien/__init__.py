@@ -42,6 +42,7 @@ from .const import (
     WS_AENDERN,
     WS_DATEN,
     WS_HANDY,
+    WS_OFFENE,
     WS_KONTO,
     WS_LISTE,
     WS_PLAYLIST,
@@ -85,7 +86,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name in DIENSTE:
         hass.services.async_register(DOMAIN, name, _ausfuehren, schema=_DIENST_SCHEMA,
                                      supports_response=SupportsResponse.OPTIONAL)
-    for befehl in (ws_daten, ws_serie, ws_liste, ws_suche, ws_abonnieren, ws_handy, ws_schluessel, ws_playlists, ws_playlist,
+    for befehl in (ws_daten, ws_serie, ws_liste, ws_suche, ws_abonnieren, ws_handy, ws_offene, ws_schluessel, ws_playlists, ws_playlist,
                    ws_konto, ws_playlist_aendern):
         websocket_api.async_register_command(hass, befehl)
     return True
@@ -126,6 +127,13 @@ def ws_liste(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         connection.send_result(msg["id"], kern.liste_voll(msg["liste"]))
     except ServiceValidationError as err:
         connection.send_error(msg["id"], "unbekannt", str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_OFFENE})
+@callback
+def ws_offene(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if kern := _kern_oder_fehler(hass, connection, msg):
+        connection.send_result(msg["id"], kern.offene_videos)
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_SUCHE, vol.Required("serie"): str,

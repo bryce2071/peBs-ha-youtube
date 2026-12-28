@@ -143,6 +143,10 @@
         "in_allen": {
           "name": "Bei allen Abos mitspielen",
           "description": "Gehört dazu, wenn die offenen Folgen aller Abos nacheinander laufen, zählt in der Übersicht bei den neuen Videos mit und wird mit allen Abos als gesehen markiert."
+        },
+        "stern": {
+          "name": "Lieblings-Abo",
+          "description": "Steht in der Übersicht immer oben."
         }
       }
     },

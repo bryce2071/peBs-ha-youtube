@@ -65,6 +65,9 @@ serie_aendern:
     in_allen:
       selector:
         boolean: {}
+    stern:
+      selector:
+        boolean: {}
 serie_entfernen:
   fields:
     serie:

@@ -241,6 +241,7 @@ def serie_ansicht(serie: dict[str, Any]) -> dict[str, Any]:
             "fehler": serie.get("fehler") or "", "aktualisiert": serie.get("aktualisiert") or "",
             "reihenfolge": serie.get("reihenfolge") or "datum", "start_ab": start, "shorts": bool(serie.get("shorts")),
             "ohne_worte": serie.get("ohne_worte") or [], "in_allen": serie.get("in_allen", True),
+            "stern": bool(serie.get("stern")),
             "zuletzt": serie.get("zuletzt") or "", "folgen": folgen,
             "hinzugefuegt": serie.get("hinzugefuegt") or "", "neueste": neueste, "naechste_folge": naechste,
             "offen_neu": offen_neu, "offen_alt": offen_alt,

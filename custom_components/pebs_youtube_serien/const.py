@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "pebs_youtube_serien"
 NAME = "peBs YouTube-Serien"
-VERSION = "1.22.3"
+VERSION = "1.23.0"
 
 SPEICHER_SCHLUESSEL = f"{DOMAIN}.daten"
 SPEICHER_ZUGANG = f"{DOMAIN}.zugang"  # YouTube-Schlüssel – getrennt von den Daten, nie in der Ansicht
@@ -21,6 +21,7 @@ SIGNAL_STELLE = f"{DOMAIN}_stelle"  # nur die laufende Stelle hat sich geändert
 WS_DATEN = f"{DOMAIN}/daten"  # Übersicht aller Abos, ohne Folgenlisten
 WS_SERIE = f"{DOMAIN}/serie"  # ein Abo mit allen Folgen
 WS_LISTE = f"{DOMAIN}/liste"  # eine eigene Liste mit ihren Videos
+WS_OFFENE = f"{DOMAIN}/offene"  # alle offenen Videos der Abos mit „Mitspielen“, neueste zuerst
 WS_SUCHE = f"{DOMAIN}/suche"  # Suche in den Beschreibungen eines Abos
 WS_ABO = f"{DOMAIN}/abonnieren"
 WS_HANDY = f"{DOMAIN}/handy"  # „Auf diesem Gerät“ angetippt: bald nach der Stelle fragen
@@ -64,6 +65,7 @@ FILTER = ("offen", "alle", "gesehen")
 GANZ_NEU_TAGE = 7  # so oft (je Abo bis zu 6 Tage versetzt) wird die ganze Liste statt nur der neuen Videos geholt
 GLEICHZEITIG = 4  # so viele Abos werden gleichzeitig geholt
 RUECKGAENGIG_MINUTEN = 10
+OFFENE_HOECHSTENS = 500  # so viele zeigt „Einzelne Videos“ in der Übersicht
 SCHLANGE = "schlange"  # Kennung der Warteschlange bei „Nacheinander“
 SCHLANGE_HOECHSTENS = 200  # ebenso viele Einträge merkt sich „Zuletzt gesehen und entfernt“
 EINZELN = "einzeln"  # Videos der Warteschlange, die in keinem Abo stehen

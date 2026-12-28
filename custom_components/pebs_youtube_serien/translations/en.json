@@ -143,6 +143,10 @@
         "in_allen": {
           "name": "Include in all subscriptions",
           "description": "Included when the open episodes of all subscriptions play in a row, counted in the number of new videos in the overview and marked as watched with all subscriptions."
+        },
+        "stern": {
+          "name": "Favorite",
+          "description": "Always at the top of the overview."
         }
       }
     },

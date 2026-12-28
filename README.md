@@ -10,6 +10,7 @@ YouTube-Kanäle und Playlists in Home Assistant der Reihe nach als Serie schauen
 - **Übersicht:** alle Abos in einer Liste mit dem Bild des neuesten Videos und der Zahl nicht gesehener Folgen, mit Suche und Sortierung (A–Z, neuestes oder ältestes nicht gesehenes Video, zuletzt hinzugefügt)
 - **Neue Videos:** Anzahl und Gesamtdauer aller nicht gesehenen Videos oben in der Übersicht, ohne Abos mit ausgeschaltetem „Mitspielen“
 - **Warteschlange:** eigenes „Als Nächstes“, das auf allen Geräten gleich ist und erhalten bleibt, wenn zwischendurch ein anderes Video läuft; Reihenfolge durch Ziehen, Gesehenes und Entferntes lässt sich zurückholen, Videos ohne Abo per Link
+- **Einzelne Videos:** alle noch nicht gesehenen Videos aller Abos in einer Liste, neueste zuerst; Lieblings-Abos stehen oben, Abos ohne Neues sind zusammengeklappt
 - **Playlists von YouTube:** eigene Playlists des verbundenen Google-Kontos von A–Z mit Suche, vermutlich doppelte finden, mit Vorschau zusammenführen, umbenennen und löschen (auch mehrere auf einmal), angehakte oder alle nicht mehr verfügbaren Videos entfernen (nur für Administratoren, Schreibrecht erst nach eigener Freigabe)
 - **Nacheinander abspielen:** alle offenen Folgen eines Abos oder aller Abos, die älteste zuerst; wahlweise am Fernseher oder auf diesem Gerät (dort höchstens 50 auf einmal, ohne Abhaken)
 - **Fernbedienung:** vorherige und nächste Folge, Pause, Lautstärke (auch über eine Soundbar) und Fernseher ausschalten

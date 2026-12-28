@@ -932,6 +932,40 @@ def test_videos_entfernen(hass, monkeypatch):
     lauf(ablauf())
 
 
+def test_einzelne_videos_und_lieblinge(hass):
+    async def ablauf():
+        k = await bauen(hass)
+        await k.async_dienst("serie_hinzufuegen", {"link": "https://www.youtube.com/@test"})
+        eins = k.daten["serien"][0]
+        k.daten["serien"].append({**eins, "id": "zwei", "name": "Zwei", "stand": {}, "in_allen": False})
+        await k.async_dienst("serie_aendern", {"serie": eins["id"], "stern": True})
+        assert [s["stern"] for s in k.ansicht["serien"]] == [True, False]
+        await k.async_dienst("serie_aendern", {"serie": eins["id"], "name": "Eins"})
+        o = k.offene_videos
+        kurz = k.ansicht["serien"][0]
+        # Dieselben Videos wie in der großen Zahl: ohne Abos ohne „Mitspielen“, ohne Ausgelassenes
+        assert kurz["stern"] and o["anzahl"] == len(o["videos"]) == kurz["anzahl"] - kurz["gesehen"] > 10
+        assert {v["serie"] for v in o["videos"]} == {eins["id"]} and o["videos"][0]["abo"] == "Eins"
+        assert [v["datum"] for v in o["videos"]] == sorted((v["datum"] for v in o["videos"]), reverse=True)
+
+        # Einzeln abhaken und zurücknehmen, die gemerkte Stelle kommt mit zurück
+        await k.async_dienst("folge_aendern", {"serie": eins["id"], "folge": vid(9), "stelle": "2:00"})
+        await k.async_dienst("folge_aendern", {"serie": eins["id"], "folge": vid(9), "gesehen": True})
+        assert k.offene_videos["anzahl"] == o["anzahl"] - 1
+        r = k.ansicht["rueckgaengig"]
+        assert r["titel"].startswith("Folge 9") and r["serie"] == eins["id"] and r["anzahl"] == 1
+        await k.async_dienst("alle_gesehen", {"rueckgaengig": True})
+        assert next(v for v in k.offene_videos["videos"] if v["id"] == vid(9))["stelle"] == 120
+
+        # „Alle als gesehen“ bleibt zurücknehmbar, auch wenn danach eines einzeln abgehakt wird
+        await k.async_dienst("alle_gesehen", {"alle": True})
+        assert k.offene_videos == {"anzahl": 0, "videos": []}
+        await k.async_dienst("folge_aendern", {"serie": "zwei", "folge": vid(9), "gesehen": True})
+        assert k.ansicht["rueckgaengig"]["titel"] == "" and k.ansicht["rueckgaengig"]["anzahl"] == o["anzahl"]
+
+    lauf(ablauf())
+
+
 def test_schreibrecht(hass):
     async def ablauf():
         k = await bauen(hass)
