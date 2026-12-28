@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.22.1";
+const VERSION = "1.22.2";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2536,6 +2536,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li><b>Titelwort:</b> Im Titel steht ein Wort, das du im Zahnrad des Abos ausgeschlossen hast.</li>
       <li><b>Wieder aufnehmen:</b> einzeln unter „Ausgelassen“ antippen → „In die Serie aufnehmen“. Alle Shorts eines Abos: im Abo Zahnrad → „Shorts mitzählen“ → speichern.</li></ul>`)
       + e("suche", "Video in einem Abo suchen (neu in 1.4)", `<ul>
+      <li><b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.</li>
       <li>„Folge suchen“ über der Folgenliste durchsucht Titel und ab 3 Zeichen auch die <b>Beschreibungen</b>. Bei mehreren Wörtern müssen alle vorkommen, die Reihenfolge ist egal.</li>
       <li>Steht ein Wort nur in der Beschreibung, zeigt die Zeile die Fundstelle.</li>
       <li>Treffer unter „Offen“, „Gesehen“ und „Ausgelassen“ stehen getrennt; die Knöpfe darüber wechseln dorthin. „Alle“ durchsucht Offenes und Gesehenes zusammen.</li>
