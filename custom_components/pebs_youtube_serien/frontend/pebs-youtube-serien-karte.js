@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.24.1";
+const VERSION = "1.25.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2603,6 +2603,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li><b>Lieblings-Abos (neu in 1.23):</b> Der Stern oben im Abo stellt es in jeder Sortierung an den Anfang. Bei „Einzelne Videos“ lassen sich nur die Videos der Lieblings-Abos zeigen.</li>
       <li><b>Reiter „Serien“ (neu in 1.24):</b> Abos ohne den Haken „Mitspielen“ stehen nicht mehr unten in der Liste, sondern oben neben „Abos“ in einem eigenen Reiter, mit eigener Sortierung. Die graue Zahl dort sind ihre offenen Folgen; sie zählen im Menü und bei „Abos“ nicht mit. Verschieben: Abo öffnen → Zahnrad → „Mitspielen …“ aus- oder einschalten und speichern. Die Suche zeigt unten an, wenn es im anderen Reiter Treffer gibt.</li>
       <li><b>Alles gesehen (neu in 1.23):</b> Abos ohne neue Videos sind unter „Alles gesehen“ zusammengeklappt; Antippen klappt sie auf, das merkt sich dieses Gerät. Beim Suchen werden sie immer mit angezeigt.</li>
+      <li><b>Volle Breite (neu in 1.25):</b> Die Karte nutzt immer die ganze Breite des Fensters – am Handy, am Tablet und am Rechner. Sie ist nicht mehr auf eine feste Breite begrenzt und steht nicht mehr schmal in der Mitte.</li>
       <li><b>Nach einem Neustart (neu in 1.20.1):</b> Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – ein paar Minuten danach ist alles aktuell. So hält das Einlesen den Start nicht auf.</li>
       <li><b>Zuletzt aktualisiert (neu in 1.18):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.</li>
       <li>Jede Zeile ist ein Abo mit dem Bild seines neuesten Videos, bei den beiden „ungesehen“-Sortierungen mit dem Video, nach dem sortiert ist. Antippen öffnet das Abo.</li>
@@ -2994,7 +2995,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   _css() {
     return `
       :host { display: block; --ink: var(--primary-text-color, #191919); --ink2: var(--secondary-text-color, #666); --rand: var(--divider-color, rgba(128,128,128,.3)); --akzent: var(--primary-color, #257de0); --wash: color-mix(in srgb, var(--ink) 5%, transparent); --gut: var(--success-color, #2e7d32); --rot: var(--error-color, #c62828); }
-      ha-card { padding: 12px 16px; color: var(--ink); max-width: 900px; margin: 0 auto; box-sizing: border-box; font-size: 14px; line-height: 1.4; }
+      ha-card { padding: 12px 16px; color: var(--ink); box-sizing: border-box; font-size: 14px; line-height: 1.4; }
       .kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; } .kopf .titel { flex: 1 1 200px; }
       .titel { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; } .titel ha-icon { color: var(--akzent); }
       .knoepfe { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; } .kopf .knoepfe { flex-wrap: nowrap; margin: 0; } .mitte { justify-content: center; }
