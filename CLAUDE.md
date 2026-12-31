@@ -220,3 +220,4 @@ Im Dashboard steht eine Karte, die allein auf einer Ansicht ist, in einer Ansich
 - Stand 31.12.2026: Muster zum Ansehen; die anderen Karten haben noch den Baustein ohne diese Zeilen. Nach dem Urteil überall nachziehen.
 - Ab 1.26.2 schmalere Zeilen: `summary` in den Erklärungen 4 px Abstand oben/unten, Zeile „Zuklappen“ 2 px (zusammen 24 px hoch).
 - Ab 1.26.3 im blauen Bereich keine Trennlinien zwischen den Abschnitten (`#pl-einst-inhalt section` ohne Rand, `hr` ausgeblendet).
+- Ab 1.26.4 Versionsnummer in der Kopfzeile: `PebsLeiste.zeichnen(…, { version: VERSION })` füllt `.pl-version` (links neben dem Pfeil) im grünen und im blauen Bereich; die Zeile „Version …“ am Ende von `_erklaerungen()` ist weg.
