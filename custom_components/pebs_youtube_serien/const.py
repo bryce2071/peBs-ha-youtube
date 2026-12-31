@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "pebs_youtube_serien"
 NAME = "peBs YouTube-Serien"
-VERSION = "1.26.4"
+VERSION = "1.26.5"
 
 SPEICHER_SCHLUESSEL = f"{DOMAIN}.daten"
 SPEICHER_ZUGANG = f"{DOMAIN}.zugang"  # YouTube-Schlüssel – getrennt von den Daten, nie in der Ansicht

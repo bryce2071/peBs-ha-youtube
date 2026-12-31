@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.26.4";
+const VERSION = "1.26.5";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1178,7 +1178,12 @@ class PebsLeiste {
       #pl .pl-hilfe details[open]::after { margin: 10px -12px 0; padding: 2px 42px 2px 12px; background-position: right 12px center; }
       #pl .pl-einst details[open]::after { padding-top: 2px; padding-bottom: 2px; }
       /* Keine feinen Trennlinien zwischen den Abschnitten der Einstellungen: Die Überschriften-Balken trennen schon */
-      #pl .pl-einst #pl-einst-inhalt section { border-top: 0; border-bottom: 0; margin-top: 0; padding-top: 0; }
+      #pl .pl-einst #pl-einst-inhalt section { border-top: 0; border-bottom: 0; margin: 0; padding: 0; }
+      /* Kein Leerraum vor den Überschriften-Balken: oben direkt unter der Kopfzeile, dazwischen nur 6 px Luft zum Inhalt davor */
+      #pl .pl-einst .pl-inhalt { padding-top: 0; }
+      #pl .pl-einst #pl-einst-inhalt h3, #pl .pl-einst #pl-einst-inhalt h4 { margin-top: 6px; }
+      #pl .pl-einst #pl-einst-inhalt > :first-child > h3:first-child, #pl .pl-einst #pl-einst-inhalt > :first-child > h4:first-child, #pl .pl-einst #pl-einst-inhalt > h3:first-child, #pl .pl-einst #pl-einst-inhalt > h4:first-child { margin-top: 0; }
+      #pl .pl-einst #pl-einst-inhalt section > :last-child { margin-bottom: 0; }
       #pl .pl-einst #pl-einst-inhalt hr { display: none; }
       #pl .pl-hilfe details > :not(summary) { margin-top: 8px; }
       @media print { #pl { display: none; } }
@@ -2887,7 +2892,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li>Das <b>Zahnrad</b> daneben öffnet die Einstellungen direkt unter der Zeile; die Ansicht darunter bleibt stehen. Das Zahnrad in der Kopfzeile der Übersicht gibt es nicht mehr, das Zahnrad im Abo (Name, Filter, Entfernen) bleibt.</li>
       <li>Nur die beiden Zeichen öffnen. Der Bereich ist grün (Erklärungen) bzw. blau (Einstellungen) umrandet und lässt sich oben und unten über die Zeile mit dem Pfeil schließen.</li>
       <li>Jede aufklappbare Zeile zeigt rechts einen Doppelpfeil und reagiert auf ganzer Breite; offen steht an ihrem Ende „Zuklappen“.</li>
-      <li><b>Neu in 1.26.1 (Vorschlag):</b> Alles, was sich auf- und zuklappen lässt, ist hinterlegt – zugeklappt grau, aufgeklappt hellgrün (in den Einstellungen hellblau), und zwar die Zeile oben und die Zeile „Zuklappen“ unten. Seit 1.26.2 sind diese Zeilen schmaler. Seit 1.26.3 stehen in den Einstellungen keine feinen Trennlinien mehr zwischen den Abschnitten – die grauen Balken der Überschriften trennen schon. Seit 1.26.4 steht die Versionsnummer nicht mehr unten in den Erklärungen, sondern rechts in der Kopfzeile, links neben dem Pfeil.</li></ul>`)
+      <li><b>Neu in 1.26.1 (Vorschlag):</b> Alles, was sich auf- und zuklappen lässt, ist hinterlegt – zugeklappt grau, aufgeklappt hellgrün (in den Einstellungen hellblau), und zwar die Zeile oben und die Zeile „Zuklappen“ unten. Seit 1.26.2 sind diese Zeilen schmaler. Seit 1.26.3 stehen in den Einstellungen keine feinen Trennlinien mehr zwischen den Abschnitten – die grauen Balken der Überschriften trennen schon. Seit 1.26.4 steht die Versionsnummer nicht mehr unten in den Erklärungen, sondern rechts in der Kopfzeile, links neben dem Pfeil. Seit 1.26.5 gibt es in den Einstellungen keinen Leerraum mehr vor den Überschriften-Balken.</li></ul>`)
       + e("ort", "Am Fernseher oder auf diesem Gerät? (neu in 1.22)", `<ul>
       <li>Bei jeder Folge stehen beide Knöpfe nebeneinander: <b>Am Fernseher</b> und <b>Auf diesem Gerät</b>. Ist sie angefangen, steht bei beiden die Stelle dabei, z. B. „ab 0:56“ – beide machen dort weiter.</li>
       <li>Welcher vorn steht, stellst du unter Zahnrad → „Abspielen auf“ ein, für jedes Handy und Tablet einzeln.</li></ul>`)
