@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.26.1";
+const VERSION = "1.26.2";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1171,9 +1171,10 @@ class PebsLeiste {
       #pl .pl details > summary { background-color: var(--pl-zeile); }
       #pl .pl details[open] > summary, #pl .pl details[open]::after { background-color: var(--pl-zeile-offen); }
       #pl .pl details[open]::after { border-top: 0; color: var(--primary-text-color); }
-      #pl .pl-hilfe details > summary { margin: 0 -12px; padding: 8px 42px 8px 12px; }
+      #pl .pl-hilfe details > summary { margin: 0 -12px; padding: 4px 42px 4px 12px; min-height: 0; }
       #pl .pl-hilfe details > summary::after { right: 12px; }
-      #pl .pl-hilfe details[open]::after { margin: 10px -12px 0; padding: 6px 42px 6px 12px; background-position: right 12px center; }
+      #pl .pl-hilfe details[open]::after { margin: 10px -12px 0; padding: 2px 42px 2px 12px; background-position: right 12px center; }
+      #pl .pl-einst details[open]::after { padding-top: 2px; padding-bottom: 2px; }
       #pl .pl-hilfe details > :not(summary) { margin-top: 8px; }
       @media print { #pl { display: none; } }
     `;
@@ -2880,7 +2881,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li>Das <b>Zahnrad</b> daneben öffnet die Einstellungen direkt unter der Zeile; die Ansicht darunter bleibt stehen. Das Zahnrad in der Kopfzeile der Übersicht gibt es nicht mehr, das Zahnrad im Abo (Name, Filter, Entfernen) bleibt.</li>
       <li>Nur die beiden Zeichen öffnen. Der Bereich ist grün (Erklärungen) bzw. blau (Einstellungen) umrandet und lässt sich oben und unten über die Zeile mit dem Pfeil schließen.</li>
       <li>Jede aufklappbare Zeile zeigt rechts einen Doppelpfeil und reagiert auf ganzer Breite; offen steht an ihrem Ende „Zuklappen“.</li>
-      <li><b>Neu in 1.26.1 (Vorschlag):</b> Alles, was sich auf- und zuklappen lässt, ist hinterlegt – zugeklappt grau, aufgeklappt hellgrün (in den Einstellungen hellblau), und zwar die Zeile oben und die Zeile „Zuklappen“ unten.</li></ul>`)
+      <li><b>Neu in 1.26.1 (Vorschlag):</b> Alles, was sich auf- und zuklappen lässt, ist hinterlegt – zugeklappt grau, aufgeklappt hellgrün (in den Einstellungen hellblau), und zwar die Zeile oben und die Zeile „Zuklappen“ unten. Seit 1.26.2 sind diese Zeilen schmaler.</li></ul>`)
       + e("ort", "Am Fernseher oder auf diesem Gerät? (neu in 1.22)", `<ul>
       <li>Bei jeder Folge stehen beide Knöpfe nebeneinander: <b>Am Fernseher</b> und <b>Auf diesem Gerät</b>. Ist sie angefangen, steht bei beiden die Stelle dabei, z. B. „ab 0:56“ – beide machen dort weiter.</li>
       <li>Welcher vorn steht, stellst du unter Zahnrad → „Abspielen auf“ ein, für jedes Handy und Tablet einzeln.</li></ul>`)
