@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.25.0";
+const VERSION = "1.26.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -917,6 +917,261 @@ const pebsStand = (zeit) => {
 };
 // ------------------------------------------------------------------ Ende „Animierter Aktualisieren-Knopf“
 
+// ------------------------------------------------------------------ Auf- und Zuklappen (gleich in allen peBs-Karten)
+// Jeder aufklappbare Bereich (<details>) zeigt rechts in seiner Überschrift einen Doppelpfeil als Markierung: nach unten =
+// lässt sich aufklappen, nach oben = ist offen. Die ganze Zeile der Überschrift reagiert auf Tipp und Klick, ein Tipp auf
+// eine offene Überschrift klappt den Bereich wieder zu. Ist ein Bereich offen, steht an seinem Ende die Zeile „Zuklappen“
+// mit Doppelpfeil nach oben – auch sie reagiert auf ganzer Breite. Danach rollt die Überschrift wieder ins Bild, falls sie
+// nach oben hinausgeschoben war. Am Aufbau der Karte ändert sich nichts: Pfeil und Zeile unten sind reine Gestaltung
+// (::after), der Tipp auf die Zeile unten wird an der Wurzel abgefangen; die Karte erfährt das Zuklappen wie gewohnt über
+// „toggle“. Ausnehmen: <details data-pebs-klapp="aus"> (z. B. Menüs, die nur wie ein Aufklapp-Bereich gebaut sind).
+// Einbinden: PebsKlappen.anbinden(shadowRoot) – auch für Fenster mit eigener Wurzel; mehrfaches Anbinden schadet nicht.
+class PebsKlappen {
+  static anbinden(wurzel) {
+    if (!wurzel) return null;
+    let k = PebsKlappen.gebunden.get(wurzel);
+    if (!k) {
+      k = new PebsKlappen(wurzel);
+      PebsKlappen.gebunden.set(wurzel, k);
+    }
+    return k;
+  }
+
+  constructor(wurzel) {
+    this.wurzel = wurzel;
+    try {
+      const blatt = new CSSStyleSheet();
+      blatt.replaceSync(PebsKlappen.stil());
+      wurzel.adoptedStyleSheets = [...(wurzel.adoptedStyleSheets || []), blatt];
+    } catch (e) {
+      return; // ältere Browser oder Tests ohne echtes DOM: ohne Pfeil und ohne Zeile unten
+    }
+    if (typeof wurzel.addEventListener !== "function") return;
+    wurzel.addEventListener("click", (e) => this.klick(e));
+  }
+
+  // Ein Klick, der den Bereich selbst trifft (nicht seinen Inhalt), und zwar in der Zeile ganz unten
+  klick(e) {
+    const d = e.target;
+    if (!d || d.localName !== "details" || !d.open || d.getAttribute("data-pebs-klapp") === "aus") return;
+    if (!PebsKlappen.inZeileUnten(d, e.clientY)) return;
+    e.preventDefault();
+    d.open = false;
+    const kopf = d.querySelector(":scope > summary") || d;
+    const zeigen = () => {
+      const r = kopf.getBoundingClientRect();
+      const hoehe = window.innerHeight || document.documentElement.clientHeight;
+      if (r.top < 64 || r.bottom > hoehe) kopf.scrollIntoView({ block: "center", behavior: "auto" });
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(zeigen);
+    else zeigen();
+  }
+
+  static inZeileUnten(d, y) {
+    const r = d.getBoundingClientRect();
+    let hoehe = 40, rand = 0;
+    try {
+      const zeile = getComputedStyle(d, "::after"), eigen = getComputedStyle(d);
+      const px = (v) => parseFloat(v) || 0;
+      hoehe = (px(zeile.height) || 20) + px(zeile.paddingTop) + px(zeile.paddingBottom) + px(zeile.borderTopWidth);
+      rand = px(eigen.paddingBottom) + px(eigen.borderBottomWidth);
+    } catch (e) {
+      /* dann mit den üblichen Maßen */
+    }
+    return y >= r.bottom - rand - hoehe - 1 && y <= r.bottom;
+  }
+
+  static pfeil(pfad) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#8a8a8a" d="${pfad}"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  static stil() {
+    const K = `details:not([data-pebs-klapp="aus"])`;
+    const runter = PebsKlappen.pfeil("M16.59,5.59L18,7L12,13L6,7L7.41,5.59L12,10.17L16.59,5.59M16.59,11.59L18,13L12,19L6,13L7.41,11.59L12,16.17L16.59,11.59Z");
+    const hoch = PebsKlappen.pfeil("M7.41,18.41L6,17L12,11L18,17L16.59,18.41L12,13.83L7.41,18.41M7.41,12.41L6,11L12,5L18,11L16.59,12.41L12,7.83L7.41,12.41Z");
+    return `
+      ${K} > summary { cursor: pointer; list-style: none; position: relative; box-sizing: border-box; padding-right: 30px;
+        min-height: 28px; -webkit-tap-highlight-color: transparent; }
+      ${K} > summary::-webkit-details-marker { display: none; }
+      ${K} > summary::marker { content: ""; }
+      ${K} > summary::after { content: ""; position: absolute; right: 4px; top: 50%; width: 22px; height: 22px;
+        margin: -11px 0 0; padding: 0; border: 0; transform: none; background: ${runter} center / 22px 22px no-repeat; }
+      ${K}[open] > summary::after { background-image: ${hoch}; }
+      ${K}[open]::after { content: "Zuklappen"; display: block; box-sizing: content-box; height: 20px; line-height: 20px;
+        margin: 8px 0 0; padding: 10px 30px 10px 4px; border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.3));
+        color: var(--secondary-text-color, #727272); font-size: 13px; font-weight: 400; text-align: left; cursor: pointer;
+        background: ${hoch} right 4px center / 22px 22px no-repeat; -webkit-tap-highlight-color: transparent; }
+    `;
+  }
+}
+PebsKlappen.gebunden = new WeakMap();
+// ------------------------------------------------------------------ Ende „Auf- und Zuklappen“
+
+// ------------------------------------------------------------------ Fragezeichen und Zahnrad (gleich in allen peBs-Karten)
+// Über der Karte steht rechts außen eine schmale Zeile mit zwei Zeichen: Fragezeichen = Erklärungen (grün umrandet),
+// Zahnrad = Einstellungen (blau umrandet). Nur die Zeichen öffnen (nicht die Zeile, kein Pfeil nach unten); der Bereich
+// geht direkt darunter auf und schiebt die Karte nach unten. Oben und unten hat er je eine Zeile in der Rahmenfarbe mit
+// Pfeil nach oben, die auf ganzer Breite schließt. Die Erklärungen sind nach Abschnitten gegliedert (Balken über die
+// ganze Breite): „Zu den Einstellungen“ (nur solange sie offen sind), „Zum Reiter …“ (nur der gerade offene), „Allgemein“.
+// Muster: peBs FRITZ!Box-Infos 1.14.0 (Wünsche des Nutzers vom 30.12.2026); Stand des Bausteins: 30.12.2026.
+//
+// Einbinden (Karten, die alles neu zeichnen – shadowRoot.innerHTML = …):
+//   direkt nach dem Zeichnen, vor dem Anbinden der Klicks:
+//     PebsLeiste.zeichnen(this, { hilfe: () => [[titel, html], …], einst: () => html, geaendert: bool, neu: () => this._render() });
+//   hilfe  – Abschnitte der Erklärungen; leere fallen weg. Fehlt hilfe, gibt es kein Fragezeichen.
+//   einst  – eigene Einstellungen der Karte als HTML (wird in den blauen Bereich gesetzt). Fehlt einst, zeigt die Karte
+//            das Zahnrad nur, wenn „peBs Menü-Zahlen“ Schalter für sie hat (es fragt dann pebsEinstellungenPlatz() ab).
+//   einstHilfe – Erklärung zu den Einstellungen (HTML), steht bei offenen Einstellungen als erster Abschnitt.
+//   geaendert – oranger Punkt am Zahnrad (nicht gespeicherte Änderungen).
+//   schonen – true: Erklärungen und Einstellungen nur bei Änderung neu setzen, die Einstellungen nie, während darin
+//            getippt wird (für Karten, die nur Teile neu zeichnen und ihre Klicks an der Wurzel abfangen).
+//   neu    – zeichnet die Karte neu, wenn ein Bereich auf- oder zugeht. Fehlt neu (Karten, die ihr Gerüst nur einmal bauen),
+//            zeichnet nur der Baustein seine Zeile und Bereiche neu.
+//   In der Karte außerdem: pebsEinstellungenPlatz() { return PebsLeiste.platz(this); }
+// Der Baustein hält seine Zeile und die beiden Bereiche in einem eigenen Knoten und setzt ihn nach jedem Zeichnen wieder
+// an den Anfang – so überleben die Schalter von „peBs Menü-Zahlen“ das Neuzeichnen. Offen/zu merkt er sich selbst:
+// PebsLeiste.offen(karte, "einst" | "hilfe") und PebsLeiste.oeffnen(karte, name, auf = true, zeichnen = true).
+class PebsLeiste {
+  static stand(karte) {
+    return (karte._pl ||= { hilfe: false, einst: false, mz: 0, knoten: null, opt: {}, gebunden: false });
+  }
+
+  static offen(karte, name) { return !!PebsLeiste.stand(karte)[name === "hilfe" ? "hilfe" : "einst"]; }
+
+  static oeffnen(karte, name, auf = true, zeichnen = true) {
+    const p = PebsLeiste.stand(karte), n = name === "hilfe" ? "hilfe" : "einst";
+    if (p[n] === !!auf) return;
+    p[n] = !!auf;
+    if (!zeichnen) return;
+    if (typeof p.opt.neu === "function") p.opt.neu(); else PebsLeiste.zeichnen(karte, p.opt); // ohne „neu“ zeichnet nur der Baustein neu
+  }
+
+  // Für „peBs Menü-Zahlen“ (ab 2.14.0): Platz für seine Schalter, solange die Einstellungen offen sind
+  static platz(karte) {
+    const p = PebsLeiste.stand(karte), neu = !PebsLeiste.mzDa(p);
+    p.mz = Date.now();
+    if (neu && p.knoten) PebsLeiste.leiste(karte); // jetzt ist bekannt, dass es Schalter gibt: Zahnrad zeigen
+    return p.einst && p.knoten ? p.knoten.querySelector("#pl-mz") : null;
+  }
+
+  static mzDa(p) { return Date.now() - p.mz < 20000; }
+
+  static esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  static bauen(karte) {
+    const p = PebsLeiste.stand(karte);
+    if (p.knoten) return p.knoten;
+    const k = p.knoten = document.createElement("div");
+    k.id = "pl";
+    const zu = (name, icon, text) => `<div id="pl-${name}" class="pl pl-${name}" hidden><button type="button" class="pl-zu" data-pl="${name}-zu" title="${text} schließen"><ha-icon icon="${icon}"></ha-icon><span>${text}</span><b>▴</b></button><div id="pl-${name}-inhalt" class="pl-inhalt"></div>${name === "einst" ? `<div id="pl-mz" class="pl-inhalt pl-mz"></div>` : ""}<button type="button" class="pl-zu unten" data-pl="${name}-zu" data-unten="1" title="${text} schließen"><b>▴</b>${text} schließen</button></div>`;
+    k.innerHTML = `<style>${PebsLeiste.stil()}</style><div id="pl-leiste"></div>${zu("hilfe", "mdi:help-circle-outline", "Erklärungen")}${zu("einst", "mdi:cog-outline", "Einstellungen")}`;
+    return k;
+  }
+
+  static binden(karte) {
+    const p = PebsLeiste.stand(karte), w = karte.shadowRoot;
+    if (p.gebunden || !w || typeof w.addEventListener !== "function") return;
+    p.gebunden = true;
+    w.addEventListener("click", (ev) => {
+      const el = (ev.composedPath?.() || []).find((x) => x?.dataset?.pl);
+      if (!el || !p.knoten?.contains(el)) return;
+      ev.stopPropagation();
+      const a = el.dataset.pl;
+      if (a === "hilfe") PebsLeiste.oeffnen(karte, "hilfe", !p.hilfe);
+      else if (a === "einst") PebsLeiste.oeffnen(karte, "einst", !p.einst);
+      else if (a === "hilfe-zu" || a === "einst-zu") {
+        PebsLeiste.oeffnen(karte, a.startsWith("hilfe") ? "hilfe" : "einst", false);
+        // unten geschlossen: die Zeile mit den Zeichen wieder ins Bild holen (nur so weit wie nötig)
+        if (el.dataset.unten) {
+          const z = p.knoten.querySelector("#pl-leiste");
+          if (typeof PebsPosition !== "undefined" && PebsPosition.zeigen) PebsPosition.zeigen(z);
+        }
+      }
+    }, true);
+  }
+
+  static leiste(karte) {
+    const p = PebsLeiste.stand(karte), o = p.opt, ziel = p.knoten.querySelector("#pl-leiste");
+    const mitHilfe = typeof o.hilfe === "function", mitEinst = typeof o.einst === "function" || PebsLeiste.mzDa(p);
+    if (!mitEinst && p.einst) p.einst = false;
+    const html = !mitHilfe && !mitEinst ? "" : `<div class="pl-leiste">${mitHilfe ? `<button type="button" class="pl-knopf pl-k-hilfe${p.hilfe ? " an" : ""}" data-pl="hilfe" aria-expanded="${p.hilfe}" aria-label="Erklärungen" title="Erklärungen zu dem, was gerade offen ist"><ha-icon icon="mdi:help-circle-outline"></ha-icon></button>` : ""}${mitEinst ? `<button type="button" class="pl-knopf pl-k-einst${p.einst ? " an" : ""}" data-pl="einst" aria-expanded="${p.einst}" aria-label="Einstellungen" title="Einstellungen${o.geaendert ? " – nicht gespeicherte Änderungen" : ""}"><ha-icon icon="mdi:cog-outline"></ha-icon>${o.geaendert ? `<span class="pl-punkt">•</span>` : ""}</button>` : ""}</div>`;
+    if (p.leisteHtml !== html) { ziel.innerHTML = html; p.leisteHtml = html; }
+  }
+
+  static zeichnen(karte, opt = {}) {
+    const w = karte.shadowRoot;
+    if (!w || typeof document === "undefined" || typeof w.insertBefore !== "function") return; // Tests ohne echtes DOM: ohne Zeile
+    const p = PebsLeiste.stand(karte);
+    p.opt = opt;
+    const k = PebsLeiste.bauen(karte);
+    PebsLeiste.binden(karte);
+    if (w.firstChild !== k) w.insertBefore(k, w.firstChild);
+    PebsLeiste.leiste(karte);
+    const teil = (titel, html) => (html ? `<div class="pl-teil"><div class="pl-titel">${titel}</div>${html}</div>` : "");
+    const hilfe = k.querySelector("#pl-hilfe"), einst = k.querySelector("#pl-einst");
+    // zuerst die Einstellungen: Ihre Erklärung („Zu den Einstellungen“) kann dabei erst entstehen
+    einst.hidden = !p.einst;
+    const eigen = p.einst && typeof opt.einst === "function" ? opt.einst() || "" : "";
+    const ziel = k.querySelector("#pl-einst-inhalt");
+    // schonen: Bereich nur bei Änderung neu setzen und nie, während darin getippt wird (Karten, die nur Teile neu zeichnen)
+    const aktiv = w.activeElement, tippt = opt.schonen && aktiv && ziel.contains(aktiv) && /^(INPUT|TEXTAREA|SELECT)$/.test(aktiv.tagName);
+    if (!(opt.schonen && (tippt || p.einstHtml === eigen))) { ziel.innerHTML = eigen; p.einstHtml = eigen; }
+    ziel.hidden = !eigen;
+    const hilfeAuf = p.hilfe && typeof opt.hilfe === "function";
+    hilfe.hidden = !hilfeAuf;
+    const hilfeHtml = hilfeAuf
+      ? (p.einst && opt.einstHilfe ? teil("Zu den Einstellungen", typeof opt.einstHilfe === "function" ? opt.einstHilfe() : opt.einstHilfe) : "")
+        + (opt.hilfe() || []).filter(Boolean).map(([t, h]) => teil(t, h)).join("")
+      : "";
+    // schonen: Aufgeklapptes bleibt offen, solange sich der Text nicht ändert
+    if (!(opt.schonen && p.hilfeHtml === hilfeHtml)) { k.querySelector("#pl-hilfe-inhalt").innerHTML = hilfeHtml; p.hilfeHtml = hilfeHtml; }
+  }
+
+  static stil() {
+    const grund = "var(--card-background-color, var(--ha-card-background, #fff))";
+    return `
+      #pl { display: block; color: var(--primary-text-color); font-size: 14px; }
+      .pl-leiste { display: flex; justify-content: flex-end; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px; }
+      .pl-knopf { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--secondary-text-color); cursor: pointer; --mdc-icon-size: 20px; }
+      .pl-knopf:hover, .pl-knopf:focus-visible { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, transparent); outline: none; }
+      .pl-knopf.pl-k-einst.an { color: #1976d2; } .pl-knopf.pl-k-hilfe.an { color: var(--success-color, #43a047); }
+      .pl-punkt { position: absolute; top: -2px; right: 4px; font-size: 20px; line-height: 1; color: var(--accent-color, #ff9800); }
+      .pl { --pl-farbe: #1976d2; --pl-grund: color-mix(in srgb, var(--primary-text-color) 7%, ${grund}); --pl-kopf: color-mix(in srgb, var(--primary-text-color) 28%, ${grund});
+        margin: 0 8px 8px; border: 2px solid var(--pl-farbe); border-radius: 12px; overflow: hidden; background: var(--pl-grund); color: var(--primary-text-color); }
+      .pl[hidden], .pl-inhalt[hidden] { display: none; }
+      .pl-hilfe { --pl-farbe: var(--success-color, #43a047); --pl-grund: color-mix(in srgb, var(--success-color, #43a047) 9%, ${grund}); --pl-kopf: color-mix(in srgb, var(--success-color, #43a047) 46%, ${grund}); }
+      .pl-zu { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; margin: 0; padding: 2px 12px; border: 0; border-radius: 0; background: var(--pl-farbe); font: inherit; font-size: 13px; font-weight: 600; color: #fff; cursor: pointer; text-align: left; --mdc-icon-size: 16px; }
+      .pl-zu span { flex: 1; min-width: 0; } .pl-zu b { flex: none; font-size: 13px; padding: 0 6px; }
+      .pl-zu.unten { justify-content: center; font-weight: 500; } .pl-zu.unten b { padding: 0 6px 0 0; }
+      .pl-inhalt { padding: 6px 12px 8px; } .pl-mz:empty { display: none; } .pl-inhalt:not([hidden]) + .pl-mz { border-top: 1px solid var(--divider-color); }
+      .pl-titel { margin: 10px -12px 4px; padding: 6px 12px; background: var(--pl-kopf); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-text-color); }
+      .pl-hilfe .pl-inhalt { padding-top: 0; } .pl-hilfe .pl-teil:first-child > .pl-titel { margin-top: 0; }
+      .pl-einst #pl-einst-inhalt h3, .pl-einst #pl-einst-inhalt h4 { margin: 14px -12px 8px; padding: 6px 12px; background: var(--pl-kopf); font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+      .pl-einst #pl-einst-inhalt > :first-child > h4:first-child, .pl-einst #pl-einst-inhalt > h4:first-child { margin-top: -6px; }
+      /* Einstellungen, die die Karte bisher als eigenen Kasten (.einst) in sich zeigte: ohne dessen Rahmen */
+      #pl .pl-einst .einst { border: 0; border-radius: 0; padding: 0; margin: 0; background: none; }
+      /* Einstellungen, die die Karte bisher als Fenster (.dialog) zeigte: hier ohne Kasten, Schatten und feste Breite */
+      #pl .pl-einst .dialog { position: static; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; overflow: visible; transform: none; animation: none; }
+      /* … oder als Kasten in der Kopfzeile (.panel.settings mit eigener Überschrift .p-title) */
+      #pl .pl-einst .panel { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+      #pl .pl-einst .panel > .p-title:first-child { display: none; }
+      /* Erklärungen als Zeilen – gleich, wie die Karte ihre zugeklappten Erklärungen baut (details.pebs-hilfe, .hilfe, .erkl …) */
+      #pl .pl-hilfe details { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+      #pl .pl-hilfe details + details { border-top: 1px solid color-mix(in srgb, var(--pl-farbe) 18%, transparent); }
+      #pl .pl-hilfe details > summary { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 0; font-size: 14px; font-weight: 400; color: var(--primary-text-color); cursor: pointer; list-style: none; }
+      #pl .pl-hilfe details > summary::-webkit-details-marker { display: none; }
+      #pl .pl-hilfe details > summary ha-icon { --mdc-icon-size: 18px; flex: none; color: var(--secondary-text-color); transform: none; }
+      #pl .pl-hilfe details > summary .pebs-hilfe-pfeil, #pl .pl-hilfe details > summary .pfeil, #pl .pl-hilfe details > summary ha-icon[icon^="mdi:chevron"] { display: none; }
+      #pl .pl-hilfe details > :not(summary) { font-size: 13.5px; line-height: 1.45; color: var(--primary-text-color); }
+      #pl .pl-hilfe details ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+      #pl .pl-hilfe details p { margin: 6px 0 0; }
+      @media print { #pl { display: none; } }
+    `;
+  }
+}
+// ------------------------------------------------------------------ Ende „Fragezeichen und Zahnrad“
+
 // ------------------------------------------------------------------ ✕ zum Leeren (gleich in allen peBs-Karten)
 // Jedes Eingabe- und Suchfeld (Text, Zahl, Suche, E-Mail, Telefon, Passwort, mehrzeilig) zeigt rechts ein ✕, sobald etwas
 // drinsteht: in Suchfeldern immer, in den anderen Feldern, solange man darin schreibt (am Rechner auch beim Darüberfahren).
@@ -1546,7 +1801,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     this._listenSort = "dazu";
     this._auswahl = null; // Mehrfachauswahl: Set mit Video-Kennungen, null: aus
     this._fenster = null; // Fenster „Hinzufügen“: { serie, ids, geaendert, suche }
-    this._pl = null; // eigene YouTube-Playlists und Stand des Google-Kontos, erst geladen, wenn der Bereich offen ist
+    this._ytPl = null; // eigene YouTube-Playlists und Stand des Google-Kontos, erst geladen, wenn der Bereich offen ist
     this._plVoll = null; // geöffnete Playlist mit ihren Videos
     this._plSuche = "";
     this._plSort = "name";
@@ -1580,6 +1835,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     this._offen = new Set(); // aufgeklappte Bereiche bleiben beim Neuzeichnen offen
     this._teile = {};
     this._gebaut = false;
+    PebsKlappen.anbinden(this.shadowRoot);
     this.shadowRoot.addEventListener("toggle", (e) => {
       const n = e.target?.dataset?.offen;
       if (n) { if (e.target.open) this._offen.add(n); else this._offen.delete(n); }
@@ -1664,7 +1920,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     }
     if (this._tab === "playlists") {
       try {
-        this._pl = await this._hass.callWS({ type: `${DOMAIN}/playlists` });
+        this._ytPl = await this._hass.callWS({ type: `${DOMAIN}/playlists` });
         if (this._wahl && this._plOffen()) { const p = await this._hass.callWS({ type: `${DOMAIN}/playlist`, playlist: this._wahl }); if (p.id === this._wahl) this._plVoll = p; }
         this._folgenFehler = "";
       } catch (e) {
@@ -1766,7 +2022,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
 
   _listeOffen() { return (this._tab === "listen" && this._d?.listen?.find((l) => l.id === this._wahl)) || null; }
 
-  _plOffen() { return (this._tab === "playlists" && this._pl?.liste.find((p) => p.id === this._wahl)) || null; }
+  _plOffen() { return (this._tab === "playlists" && this._ytPl?.liste.find((p) => p.id === this._wahl)) || null; }
 
   _folgen(s) { return s && this._voll?.id === s.id ? this._voll.folgen : null; }
 
@@ -1794,15 +2050,30 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     this._setzen("zurueck", da && abos ? this._zurueck(s) : "");
     this._setzen("inhalt", this._fehler && !da ? this._hinweis("fehler", "mdi:alert-circle-outline", `<b>${HERKUNFT} antwortet nicht.</b><br>${esc(this._fehler)}`)
       : !da ? `<p class="leise">Wird geladen …</p>` : listen ? (l ? this._listenVideos(l) : this._listenUebersicht()) : schlange ? this._schlange() : playlists ? (p ? this._plVideos(p) : this._playlists()) : !abos ? this._einstellungen() : s ? this._liste(s, folgen) : this._abos());
-    this._setzen("auswahl", s && this._auswahl ? this._auswahlLeiste() : da && playlists && !p && this._pl ? this._plWahlLeiste(this._pl) : da && playlists && p ? this._pvWahlLeiste(p) : "");
-    this._setzen("erkl", da ? this._erklaerungen() : "");
+    this._setzen("auswahl", s && this._auswahl ? this._auswahlLeiste() : da && playlists && !p && this._ytPl ? this._plWahlLeiste(this._ytPl) : da && playlists && p ? this._pvWahlLeiste(p) : "");
+    this._setzen("erkl", ""); // ab 1.26.0: Erklärungen stehen hinter dem Fragezeichen über der Karte
+    this._plZeichnen(s);
     const fenster = w.getElementById("fenster");
     this._setzen("fenster", this._fenster ? this._fensterInhalt() : "");
     if (this._fenster && !fenster.open) fenster.showModal();
     else if (!this._fenster && fenster.open) fenster.close();
   }
 
-  /* Ansicht wechseln: Abo öffnen (id), Übersicht (""), Einstellungen */
+  /* ab 1.26.0: Fragezeichen und Zahnrad über der Karte (Baustein PebsLeiste). Erklärungen: nur die zur offenen Ansicht,
+     darunter „Allgemein“; Einstellungen: früher eine eigene Ansicht, jetzt der blaue Bereich. */
+  _plZeichnen(s) {
+    const tab = this._tab;
+    const hier = s ? ["alle", "ausgelassen", "suche", "liste"] : tab === "schlange" ? ["schlange"] : tab === "playlists" ? ["playlists"] : tab === "listen" ? ["listen"] : ["abos", "reihe"];
+    PebsLeiste.zeichnen(this, this._d ? {
+      hilfe: () => [["Zu dieser Ansicht", this._erklaerungen(hier)], ["Allgemein", this._erklaerungen(["neu", "ort", "fernbedienung", "aktualisieren", "tv", "geraet", "auto"])]],
+      einst: () => this._einstellungen(),
+      schonen: true,
+    } : {});
+  }
+
+  pebsEinstellungenPlatz() { return PebsLeiste.platz(this); }
+
+  /* Ansicht wechseln: Abo öffnen (id), Übersicht ("") */
   async _gehe(tab, id = "") {
     const vorher = this._wahl;
     this.shadowRoot.activeElement?.blur?.(); // sonst bliebe das Suchfeld der alten Ansicht stehen
@@ -1854,8 +2125,8 @@ class PebsYoutubeSerienKarte extends HTMLElement {
         <div class="knoepfe">${d.schluessel ? akt(`data-serie="${esc(s.id)}"`, s.holt, "Nur dieses Abo aktualisieren") : ""}<button type="button" class="knopf flach klein${s.stern ? " an" : ""}" data-aktion="stern" data-serie="${esc(s.id)}" data-wert="${s.stern ? 0 : 1}" aria-pressed="${!!s.stern}" aria-label="Lieblings-Abo" title="${s.stern ? "Nicht mehr oben zeigen" : "Als Lieblings-Abo oben zeigen"}"><ha-icon icon="${s.stern ? "mdi:star" : "mdi:star-outline"}"></ha-icon></button>${zahnrad("abo-opt", "Einstellungen für dieses Abo", this._aboOpt)}${nurEins ? `<button type="button" class="knopf flach klein" data-aktion="tab" aria-label="Schlüssel und Fernseher" title="Schlüssel und Fernseher"><ha-icon icon="mdi:television"></ha-icon></button>` : ""}</div></div>`;
     }
     return `<div class="kopf"><div class="titel"><ha-icon icon="mdi:television-play"></ha-icon><span>${esc(this._config?.titel || HERKUNFT)}</span></div>
-      <div class="knoepfe">${abos ? `${d?.schluessel && this._serien().length && this._tab !== "playlists" ? akt("", d.holt, "Alle Abos aktualisieren") : ""}${zahnrad("tab", "Einstellungen")}`
-        : `<button type="button" class="knopf flach klein" data-aktion="tab"><ha-icon icon="mdi:arrow-left"></ha-icon><span>${nurEins ? "Folgen" : "Zurück"}</span></button>`}</div></div>${abos && d ? `<div class="bereiche${this._hass.user?.is_admin ? " fuenf" : " vier"}" role="tablist">${[["abos", "mdi:youtube-subscription", "Abos", d.serien.filter((x) => x.in_allen).length], ["serien", "mdi:television-classic", "Serien", d.serien.filter((x) => !x.in_allen).length], ["schlange", "mdi:playlist-play", "Warteschlange", d.schlange?.videos.length || 0], ["listen", "mdi:playlist-star", "Meine Listen", d.listen.length], ...(this._hass.user?.is_admin ? [["playlists", "mdi:youtube", "Playlists", this._pl?.liste.length]] : [])].map(([id, icon, text, n]) => `<button type="button" role="tab" class="${this._tab === id ? "an" : ""}" aria-selected="${this._tab === id}" data-aktion="bereich" data-wert="${id}"><ha-icon icon="${icon}"></ha-icon><span>${text}${n === undefined ? "" : ` (${zahl(n)})`}</span>${id === "abos" ? this._neuChip(d.serien) : id === "serien" ? this._serienChip(d.serien) : ""}</button>`).join("")}</div>` : ""}`;
+      <div class="knoepfe">${abos ? `${d?.schluessel && this._serien().length && this._tab !== "playlists" ? akt("", d.holt, "Alle Abos aktualisieren") : ""}`
+        : `<button type="button" class="knopf flach klein" data-aktion="tab"><ha-icon icon="mdi:arrow-left"></ha-icon><span>${nurEins ? "Folgen" : "Zurück"}</span></button>`}</div></div>${abos && d ? `<div class="bereiche${this._hass.user?.is_admin ? " fuenf" : " vier"}" role="tablist">${[["abos", "mdi:youtube-subscription", "Abos", d.serien.filter((x) => x.in_allen).length], ["serien", "mdi:television-classic", "Serien", d.serien.filter((x) => !x.in_allen).length], ["schlange", "mdi:playlist-play", "Warteschlange", d.schlange?.videos.length || 0], ["listen", "mdi:playlist-star", "Meine Listen", d.listen.length], ...(this._hass.user?.is_admin ? [["playlists", "mdi:youtube", "Playlists", this._ytPl?.liste.length]] : [])].map(([id, icon, text, n]) => `<button type="button" role="tab" class="${this._tab === id ? "an" : ""}" aria-selected="${this._tab === id}" data-aktion="bereich" data-wert="${id}"><ha-icon icon="${icon}"></ha-icon><span>${text}${n === undefined ? "" : ` (${zahl(n)})`}</span>${id === "abos" ? this._neuChip(d.serien) : id === "serien" ? this._serienChip(d.serien) : ""}</button>`).join("")}</div>` : ""}`;
   }
 
   // ------------------------------------------------------------ Aktualisieren, nacheinander abspielen
@@ -2159,7 +2430,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   // ------------------------------------------------------------ Eigene Playlists bei YouTube
 
   _plLeiste() {
-    const d = this._pl;
+    const d = this._ytPl;
     if (!d?.liste.length) return "";
     const chip = (aktion, id, text, an) => `<button type="button" class="chip${an ? " an" : ""}" data-aktion="${aktion}" data-wert="${id}" aria-pressed="${an}">${text}</button>`;
     const n = d.doppelt.length;
@@ -2169,7 +2440,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   }
 
   _playlists() {
-    const d = this._pl;
+    const d = this._ytPl;
     if (!d) return this._folgenFehler ? this._hinweis("fehler", "mdi:alert-circle-outline", esc(this._folgenFehler)) : `<p class="leise">Playlists werden geladen …</p>`;
     const oben = `${d.fehler && d.konto.verbunden ? this._hinweis("fehler", "mdi:alert-circle-outline", esc(d.fehler)) : ""}${d.konto.verbunden && !d.konto.anmelden ? "" : this._plVerbinden(d.konto)}${this._plAuftraege(d)}`;
     const unten = `${this._plSicherungen(d)}${d.konto.verbunden ? `<div class="knoepfe mitte"><button type="button" class="knopf flach klein${this._wegFrage === "konto" ? " warnung" : ""}" data-aktion="konto-trennen"><ha-icon icon="mdi:link-off"></ha-icon><span>${this._wegFrage === "konto" ? "Wirklich trennen?" : "Google-Konto trennen"}</span></button></div>` : ""}`;
@@ -2200,7 +2471,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   /* Rückfrage bzw. Zusammenführen steht über der Liste */
   _plZeigen() { PebsPosition.zeigen(this.shadowRoot.querySelector("#inhalt .pz, #leiste .pz"), { ganz: true }); }
 
-  _plRausLaeuft() { return this._pl.auftraege.some((a) => a.art === "raus" && a.stand !== "fertig"); }
+  _plRausLaeuft() { return this._ytPl.auftraege.some((a) => a.art === "raus" && a.stand !== "fertig"); }
 
   _plTage(n) { const t = Math.ceil(n / 180); return t > 1 ? ` Wegen des Tageslimits von YouTube dauert das etwa ${zahl(t)} Tage.` : ""; }
 
@@ -2228,10 +2499,10 @@ class PebsYoutubeSerienKarte extends HTMLElement {
 
   _plLeisteEine(p) {
     return `<div class="auto"><span>${zahl(p.anzahl)} ${p.anzahl === 1 ? "Video" : "Videos"} · ${PL_SICHT[p.sicht] || "privat"} · angelegt ${datum(p.angelegt)}</span><a class="knopf flach klein" href="https://www.youtube.com/playlist?list=${encodeURIComponent(p.id)}" target="_blank" rel="noopener"><ha-icon icon="mdi:open-in-new"></ha-icon><span>Bei YouTube öffnen</span></a></div>
-      ${this._pl.konto.schreiben ? `<div class="reihe"><input type="text" maxlength="150" data-feld="plname-${esc(p.id)}" data-start="${esc(p.name)}" value="${esc(p.name)}" aria-label="Name der Playlist"><button type="button" class="knopf klein" data-aktion="pl-name" data-serie="${esc(p.id)}">Umbenennen</button><button type="button" class="knopf flach klein${this._wegFrage === p.id ? " warnung" : ""}" data-aktion="pl-loeschen" data-serie="${esc(p.id)}">${this._wegFrage === p.id ? "Wirklich bei YouTube löschen?" : "Löschen"}</button></div>${p.weg && !this._plRausLaeuft() ? this._plFrageRaus([p.id], p.weg) : ""}` : ""}
-      ${this._pl.auftraege.some((a) => ["raus", "videos"].includes(a.art) && a.quellen.includes(p.id)) ? this._plAuftraege({ auftraege: this._pl.auftraege.filter((a) => ["raus", "videos"].includes(a.art) && a.quellen.includes(p.id)) }) : ""}
+      ${this._ytPl.konto.schreiben ? `<div class="reihe"><input type="text" maxlength="150" data-feld="plname-${esc(p.id)}" data-start="${esc(p.name)}" value="${esc(p.name)}" aria-label="Name der Playlist"><button type="button" class="knopf klein" data-aktion="pl-name" data-serie="${esc(p.id)}">Umbenennen</button><button type="button" class="knopf flach klein${this._wegFrage === p.id ? " warnung" : ""}" data-aktion="pl-loeschen" data-serie="${esc(p.id)}">${this._wegFrage === p.id ? "Wirklich bei YouTube löschen?" : "Löschen"}</button></div>${p.weg && !this._plRausLaeuft() ? this._plFrageRaus([p.id], p.weg) : ""}` : ""}
+      ${this._ytPl.auftraege.some((a) => ["raus", "videos"].includes(a.art) && a.quellen.includes(p.id)) ? this._plAuftraege({ auftraege: this._ytPl.auftraege.filter((a) => ["raus", "videos"].includes(a.art) && a.quellen.includes(p.id)) }) : ""}
       <input id="suche" class="suchfeld" type="search" placeholder="Video suchen" aria-label="Video suchen" value="${esc(this._suche)}">
-      ${this._pl.konto.schreiben && p.anzahl ? `<div class="chips"><button type="button" class="chip${this._pvWahl ? " an" : ""}" data-aktion="pv-wahl" aria-pressed="${!!this._pvWahl}">${this._pvWahl ? "Auswahl beenden" : "Mehrere auswählen"}</button></div>` : ""}`;
+      ${this._ytPl.konto.schreiben && p.anzahl ? `<div class="chips"><button type="button" class="chip${this._pvWahl ? " an" : ""}" data-aktion="pv-wahl" aria-pressed="${!!this._pvWahl}">${this._pvWahl ? "Auswahl beenden" : "Mehrere auswählen"}</button></div>` : ""}`;
   }
 
   /* Videos der offenen Playlist mit Schlüssel, passend zur Suche. Ein Video kann mehrmals drinstehen. */
@@ -2279,9 +2550,9 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   _plZusammen(ids) {
     const z = this._pz;
     if (!z || z.ids.join() !== ids.join()) return "";
-    const alle = z.ids.map((i) => this._pl.liste.find((p) => p.id === i)).filter(Boolean), v = z.vorschau, quellen = z.ids.filter((i) => i !== z.ziel && !z.ohne.has(i));
+    const alle = z.ids.map((i) => this._ytPl.liste.find((p) => p.id === i)).filter(Boolean), v = z.vorschau, quellen = z.ids.filter((i) => i !== z.ziel && !z.ohne.has(i));
     const zu = `<button type="button" class="knopf flach klein" data-aktion="pz-zu">Schließen</button>`;
-    if (!this._pl.konto.schreiben) return `<section class="pz"><h3>Schreibrecht nötig</h3><p>Bisher darf Home Assistant deine Playlists nur lesen. Zum Zusammenführen und Löschen musst du dich einmal neu bei Google anmelden und das Verwalten erlauben. Geändert wird danach nur, was du hier bestätigst.</p><div class="knoepfe"><button type="button" class="knopf klein" data-aktion="konto-schreiben"><ha-icon icon="mdi:link"></ha-icon><span>Schreibrecht erlauben</span></button>${zu}</div></section>`;
+    if (!this._ytPl.konto.schreiben) return `<section class="pz"><h3>Schreibrecht nötig</h3><p>Bisher darf Home Assistant deine Playlists nur lesen. Zum Zusammenführen und Löschen musst du dich einmal neu bei Google anmelden und das Verwalten erlauben. Geändert wird danach nur, was du hier bestätigst.</p><div class="knoepfe"><button type="button" class="knopf klein" data-aktion="konto-schreiben"><ha-icon icon="mdi:link"></ha-icon><span>Schreibrecht erlauben</span></button>${zu}</div></section>`;
     const zeilen = alle.map((p) => `<div class="pz-zeile"><span><b>${esc(p.name)}</b> <small>${zahl(p.anzahl)} ${p.anzahl === 1 ? "Video" : "Videos"}</small></span>${p.id === z.ziel ? `<span class="marke">bleibt</span>` : `<button type="button" class="chip" data-aktion="pz-ziel" data-serie="${esc(p.id)}">Diese behalten</button><button type="button" class="chip${z.ohne.has(p.id) ? "" : " an"}" data-aktion="pz-ohne" data-serie="${esc(p.id)}" aria-pressed="${!z.ohne.has(p.id)}">${z.ohne.has(p.id) ? "nicht dabei" : "✓ dabei"}</button>`}</div>`).join("");
     const m = quellen.length;
     const vorschau = v ? `<div class="hinweis"><ha-icon icon="mdi:information-outline"></ha-icon><div><b>${v.dazu.length === 1 ? "1 Video kommt" : `${zahl(v.dazu.length)} Videos kommen`} dazu</b>${v.schon ? `, ${zahl(v.schon)} ${v.schon === 1 ? "ist" : "sind"} schon drin` : ""}.${v.verloren && z.loeschen ? ` ${zahl(v.verloren)} bei YouTube nicht mehr ${v.verloren === 1 ? "verfügbares Video fällt" : "verfügbare Videos fallen"} weg.` : ""}${v.tage > 1 ? ` Wegen des Tageslimits von YouTube dauert das etwa ${zahl(v.tage)} Tage.` : ""}
@@ -2301,7 +2572,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
 
   async _plAendern(aktion, mehr = {}) {
     const r = await this._hass.callWS({ type: `${DOMAIN}/playlist_aendern`, aktion, ...mehr });
-    this._pl = r.playlists;
+    this._ytPl = r.playlists;
     return r.ergebnis;
   }
 
@@ -2328,7 +2599,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
   }
 
   async _konto(aktion, mehr = {}) {
-    this._pl = await this._hass.callWS({ type: `${DOMAIN}/konto`, aktion, ...mehr });
+    this._ytPl = await this._hass.callWS({ type: `${DOMAIN}/konto`, aktion, ...mehr });
     this._render();
     return true;
   }
@@ -2593,9 +2864,14 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <p class="leise">Fehlt ein Gerät? Dort in der Home-Assistant-App unter Einstellungen → Companion App → Sensoren verwalten „Media session“ einschalten und den Benachrichtigungszugriff erlauben.</p></section>`;
   }
 
-  _erklaerungen() {
-    const e = (id, titel, html) => `<details class="erkl" data-offen="e-${id}"${this._offen.has(`e-${id}`) ? " open" : ""}><summary><ha-icon icon="mdi:information-outline"></ha-icon><span>${titel}</span></summary><div>${html}</div></details>`;
-    return e("ort", "Am Fernseher oder auf diesem Gerät? (neu in 1.22)", `<ul>
+  _erklaerungen(nur) {
+    const e = (id, titel, html) => nur && !nur.includes(id) ? "" : `<details class="erkl" data-offen="e-${id}"${this._offen.has(`e-${id}`) ? " open" : ""}><summary><ha-icon icon="mdi:information-outline"></ha-icon><span>${titel}</span></summary><div>${html}</div></details>`;
+    return e("neu", "Fragezeichen und Zahnrad (neu in 1.26)", `<ul>
+      <li>Alle Erklärungen stehen jetzt hinter dem <b>Fragezeichen</b> rechts über der Karte – immer nur die zur Ansicht, die gerade offen ist (Übersicht, ein Abo, Warteschlange, Listen, Playlists), und darunter „Allgemein“.</li>
+      <li>Das <b>Zahnrad</b> daneben öffnet die Einstellungen direkt unter der Zeile; die Ansicht darunter bleibt stehen. Das Zahnrad in der Kopfzeile der Übersicht gibt es nicht mehr, das Zahnrad im Abo (Name, Filter, Entfernen) bleibt.</li>
+      <li>Nur die beiden Zeichen öffnen. Der Bereich ist grün (Erklärungen) bzw. blau (Einstellungen) umrandet und lässt sich oben und unten über die Zeile mit dem Pfeil schließen.</li>
+      <li>Jede aufklappbare Zeile zeigt rechts einen Doppelpfeil und reagiert auf ganzer Breite; offen steht an ihrem Ende „Zuklappen“.</li></ul>`)
+      + e("ort", "Am Fernseher oder auf diesem Gerät? (neu in 1.22)", `<ul>
       <li>Bei jeder Folge stehen beide Knöpfe nebeneinander: <b>Am Fernseher</b> und <b>Auf diesem Gerät</b>. Ist sie angefangen, steht bei beiden die Stelle dabei, z. B. „ab 0:56“ – beide machen dort weiter.</li>
       <li>Welcher vorn steht, stellst du unter Zahnrad → „Abspielen auf“ ein, für jedes Handy und Tablet einzeln.</li></ul>`)
       + e("abos", "Übersicht der Abos", `<ul>
@@ -2714,8 +2990,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
     const { aktion: a, serie, folge } = el.dataset;
     const ak = PebsAktualisieren.anbinden(this.shadowRoot);
     if (a === "tab") {
-      if (this._tab === "einstellungen") this._gehe(this._vorTab || "abos", this._wahl);
-      else { this._vorTab = this._tab; this._gehe("einstellungen", this._wahl); }
+      PebsLeiste.oeffnen(this, "einst", !PebsLeiste.offen(this, "einst")); // ab 1.26.0: keine eigene Ansicht mehr
     } else if (a === "bereich") { if (this._tab !== el.dataset.wert) { this._herkunft = null; this._gehe(el.dataset.wert); } }
     else if (a === "liste") { this._herkunft = { id: serie, top: el.getBoundingClientRect().top }; this._gehe("listen", serie); }
     else if (a === "playlist") { this._herkunft = { id: serie, top: el.getBoundingClientRect().top }; this._gehe("playlists", serie); }
@@ -2748,12 +3023,12 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       }, { laeuft: "Wird gestartet …", ok: "✓ Läuft", fehler: "✗ Nicht gestartet" });
     }
     else if (a === "pz") {
-      const ids = el.dataset.ids.split(","), groesste = [...ids].sort((x, y) => (this._pl.liste.find((p) => p.id === y)?.anzahl || 0) - (this._pl.liste.find((p) => p.id === x)?.anzahl || 0))[0];
-      this._pz = { ids, ziel: groesste, ohne: new Set(), name: this._pl.liste.find((p) => p.id === groesste)?.name || "", loeschen: true, vorschau: null };
+      const ids = el.dataset.ids.split(","), groesste = [...ids].sort((x, y) => (this._ytPl.liste.find((p) => p.id === y)?.anzahl || 0) - (this._ytPl.liste.find((p) => p.id === x)?.anzahl || 0))[0];
+      this._pz = { ids, ziel: groesste, ohne: new Set(), name: this._ytPl.liste.find((p) => p.id === groesste)?.name || "", loeschen: true, vorschau: null };
       this._render();
       this._plZeigen();
     } else if (a === "pz-zu") { this._pz = null; this._render(); }
-    else if (a === "pz-ziel") { const alt = this._wert("pz-name"), vorher = this._pz.name; Object.assign(this._pz, { ziel: serie, vorschau: null, name: alt !== vorher ? alt : this._pl.liste.find((p) => p.id === serie).name }); this._pz.ohne.delete(serie); this._render(); }
+    else if (a === "pz-ziel") { const alt = this._wert("pz-name"), vorher = this._pz.name; Object.assign(this._pz, { ziel: serie, vorschau: null, name: alt !== vorher ? alt : this._ytPl.liste.find((p) => p.id === serie).name }); this._pz.ohne.delete(serie); this._render(); }
     else if (a === "pz-ohne") { if (!this._pz.ohne.delete(serie)) this._pz.ohne.add(serie); this._pz.vorschau = null; this._render(); }
     else if (a === "pz-loeschen") { this._pz.loeschen = !this._pz.loeschen; this._render(); }
     else if (a === "pz-vorschau" || a === "pz-los") {
