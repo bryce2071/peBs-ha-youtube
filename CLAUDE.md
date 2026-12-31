@@ -219,3 +219,4 @@ Im Dashboard steht eine Karte, die allein auf einer Ansicht ist, in einer Ansich
 - In den Erklärungen reichen beide Zeilen über die ganze Breite des Bereichs (Rand −12 px).
 - Stand 31.12.2026: Muster zum Ansehen; die anderen Karten haben noch den Baustein ohne diese Zeilen. Nach dem Urteil überall nachziehen.
 - Ab 1.26.2 schmalere Zeilen: `summary` in den Erklärungen 4 px Abstand oben/unten, Zeile „Zuklappen“ 2 px (zusammen 24 px hoch).
+- Ab 1.26.3 im blauen Bereich keine Trennlinien zwischen den Abschnitten (`#pl-einst-inhalt section` ohne Rand, `hr` ausgeblendet).
