@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.28.0";
+const VERSION = "1.28.1";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1184,7 +1184,7 @@ class PebsLeiste {
     PebsLeiste.binden(karte);
     if (w.firstChild !== k) w.insertBefore(k, w.firstChild);
     // Versionsnummer der Karte rechts in der Kopfzeile beider Bereiche (opt.version), statt unten in den Erklärungen
-    k.querySelectorAll(".pl-version").forEach((v) => { const s = opt.version ? `Version ${opt.version}` : ""; if (v.textContent !== s) v.textContent = s; });
+    k.querySelectorAll(".pl-version").forEach((v) => { const nr = opt.version || karte.pebsVersion; const s = nr ? `Version ${nr}` : ""; if (v.textContent !== s) v.textContent = s; });
     PebsLeiste.leiste(karte);
     const teil = (titel, html) => (html ? `<div class="pl-teil"><div class="pl-titel">${titel}</div>${html}</div>` : "");
     const hilfe = k.querySelector("#pl-hilfe"), einst = k.querySelector("#pl-einst");
@@ -2969,7 +2969,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li>Nur die beiden Zeichen öffnen. Der Bereich ist grün (Erklärungen) bzw. blau (Einstellungen) umrandet und lässt sich oben und unten über die Zeile mit dem Pfeil schließen.</li>
       <li>Jede aufklappbare Zeile zeigt rechts einen Doppelpfeil und reagiert auf ganzer Breite; offen steht an ihrem Ende „Zuklappen“.</li>
       <li><b>Neu in 1.28:</b> Folgen und „Alles gesehen“ haben rechts den Doppelpfeil, reagieren auf ganzer Breite und haben unten die Zeile „Zuklappen“.</li>
-      <li><b>Neu in 1.26.1 (Vorschlag):</b> Alles, was sich auf- und zuklappen lässt, ist hinterlegt – zugeklappt grau, aufgeklappt hellgrün (in den Einstellungen hellblau), und zwar die Zeile oben und die Zeile „Zuklappen“ unten. Seit 1.26.2 sind diese Zeilen schmaler. Seit 1.26.3 stehen in den Einstellungen keine feinen Trennlinien mehr zwischen den Abschnitten – die grauen Balken der Überschriften trennen schon. Seit 1.26.4 steht die Versionsnummer nicht mehr unten in den Erklärungen, sondern rechts in der Kopfzeile, links neben dem Pfeil. Seit 1.26.5 gibt es in den Einstellungen keinen Leerraum mehr vor den Überschriften-Balken.</li></ul>`)
+      <li><b>Neu in 1.26.1:</b> Alles, was sich auf- und zuklappen lässt, ist hinterlegt – zugeklappt grau, aufgeklappt hellgrün (in den Einstellungen hellblau), und zwar die Zeile oben und die Zeile „Zuklappen“ unten. Seit 1.26.2 sind diese Zeilen schmaler. Seit 1.26.3 stehen in den Einstellungen keine feinen Trennlinien mehr zwischen den Abschnitten – die grauen Balken der Überschriften trennen schon. Seit 1.26.4 steht die Versionsnummer nicht mehr unten in den Erklärungen, sondern rechts in der Kopfzeile, links neben dem Pfeil. Seit 1.26.5 gibt es in den Einstellungen keinen Leerraum mehr vor den Überschriften-Balken.</li></ul>`)
       + e("ort", "Am Fernseher oder auf diesem Gerät? (neu in 1.22)", `<ul>
       <li>Bei jeder Folge stehen beide Knöpfe nebeneinander: <b>Am Fernseher</b> und <b>Auf diesem Gerät</b>. Ist sie angefangen, steht bei beiden die Stelle dabei, z. B. „ab 0:56“ – beide machen dort weiter.</li>
       <li>Welcher vorn steht, stellst du unter Zahnrad → „Abspielen auf“ ein, für jedes Handy und Tablet einzeln.</li></ul>`)
@@ -3042,6 +3042,8 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li><b>Titelwort:</b> Im Titel steht ein Wort, das du im Zahnrad des Abos ausgeschlossen hast.</li>
       <li><b>Wieder aufnehmen:</b> einzeln unter „Ausgelassen“ antippen → „In die Serie aufnehmen“. Alle Shorts eines Abos: im Abo Zahnrad → „Shorts mitzählen“ → speichern.</li></ul>`)
       + e("suche", "Video in einem Abo suchen (neu in 1.4)", `<ul>
+      <li><b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Solange etwas markiert ist, zeichnet sich die Karte nicht neu, damit die Markierung bleibt; danach holt sie es nach.</li>
+      <li><b>Ansicht bleibt stehen:</b> Was du antippst, bleibt an seiner Stelle auf dem Bildschirm – auch wenn die Karte neu zeichnet oder kurz lädt. Aufgeklapptes rollt nur so weit ins Bild, dass sein Anfang zu sehen ist.</li>
       <li><b>✕ zum Leeren:</b> Steht in einem Such- oder Eingabefeld etwas, zeigt es rechts ein ✕ – in Suchfeldern immer, in den anderen Feldern, während du darin schreibst (am Rechner auch beim Darüberfahren). Ein Tipp darauf leert das Feld; ein Suchfeld leert sich, ohne dass die Tastatur aufgeht. Strg+Z holt den Text gleich danach zurück. Datum und Uhrzeit haben kein ✕.</li>
       <li>„Folge suchen“ über der Folgenliste durchsucht Titel und ab 3 Zeichen auch die <b>Beschreibungen</b>. Bei mehreren Wörtern müssen alle vorkommen, die Reihenfolge ist egal.</li>
       <li>Steht ein Wort nur in der Beschreibung, zeigt die Zeile die Fundstelle.</li>
