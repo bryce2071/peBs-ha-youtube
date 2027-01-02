@@ -6,7 +6,7 @@
  * Änderungen über …/abonnieren, Aktionen über die Dienste.
  * Optionen: serie (Name oder Kennung, zeigt nur diese), titel.
  */
-const VERSION = "1.26.5";
+const VERSION = "1.27.0";
 const DOMAIN = "pebs_youtube_serien";
 const HERKUNFT = "peBs YouTube-Serien";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2901,6 +2901,7 @@ class PebsYoutubeSerienKarte extends HTMLElement {
       <li><b>Lieblings-Abos (neu in 1.23):</b> Der Stern oben im Abo stellt es in jeder Sortierung an den Anfang. Bei „Einzelne Videos“ lassen sich nur die Videos der Lieblings-Abos zeigen.</li>
       <li><b>Reiter „Serien“ (neu in 1.24):</b> Abos ohne den Haken „Mitspielen“ stehen nicht mehr unten in der Liste, sondern oben neben „Abos“ in einem eigenen Reiter, mit eigener Sortierung. Die graue Zahl dort sind ihre offenen Folgen; sie zählen im Menü und bei „Abos“ nicht mit. Verschieben: Abo öffnen → Zahnrad → „Mitspielen …“ aus- oder einschalten und speichern. Die Suche zeigt unten an, wenn es im anderen Reiter Treffer gibt.</li>
       <li><b>Alles gesehen (neu in 1.23):</b> Abos ohne neue Videos sind unter „Alles gesehen“ zusammengeklappt; Antippen klappt sie auf, das merkt sich dieses Gerät. Beim Suchen werden sie immer mit angezeigt.</li>
+      <li><b>Bilder groß ansehen (neu in 1.27):</b> Zwei Finger auf einem Vorschaubild oder Kanalbild auseinanderziehen – es öffnet groß, mit Zoom und „Drucken“. Ein einzelner Tipp macht weiter dasselbe wie immer. Am Rechner: Strg halten und am Mausrad drehen. Die Videos selbst laufen am Fernseher oder in der YouTube-App, darauf hat diese Karte keinen Einfluss (in der App am Handy vergrößern zwei Finger im Vollbild). Braucht den peBs Assistenten (ab 1.124).</li>
       <li><b>Volle Breite (neu in 1.25):</b> Die Karte nutzt immer die ganze Breite des Fensters – am Handy, am Tablet und am Rechner. Sie ist nicht mehr auf eine feste Breite begrenzt und steht nicht mehr schmal in der Mitte.</li>
       <li><b>Nach einem Neustart (neu in 1.20.1):</b> Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – ein paar Minuten danach ist alles aktuell. So hält das Einlesen den Start nicht auf.</li>
       <li><b>Zuletzt aktualisiert (neu in 1.18):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.</li>

@@ -222,3 +222,11 @@ Im Dashboard steht eine Karte, die allein auf einer Ansicht ist, in einer Ansich
 - Ab 1.26.3 im blauen Bereich keine Trennlinien zwischen den Abschnitten (`#pl-einst-inhalt section` ohne Rand, `hr` ausgeblendet).
 - Ab 1.26.4 Versionsnummer in der Kopfzeile: `PebsLeiste.zeichnen(…, { version: VERSION })` füllt `.pl-version` (links neben dem Pfeil) im grünen und im blauen Bereich; die Zeile „Version …“ am Ende von `_erklaerungen()` ist weg.
 - Ab 1.26.5 im blauen Bereich kein Leerraum vor den Überschriften-Balken: `section` ohne Außen- und Innenabstand, `h3`/`h4` nur 6 px nach oben, die erste Überschrift direkt unter der Kopfzeile.
+
+## Bilder groß ansehen (ab 1.27.0, gemeinsame Ansicht im peBs Assistenten)
+
+- Wunsch des Nutzers vom 2.1.2027: auch Vorschaubilder und Kanalbilder mit zwei Fingern vergrößern und drucken. Die Karte tut dafür
+  nichts: Der Assistent ab 1.124.0 hört auf allen Dashboards auf zwei Finger auf einem Bild (bzw. Strg + Mausrad) und öffnet es in
+  seiner Ansicht; YouTube-Bilder holt er dort in der größten Fassung. Titel = `data-titel`, `alt` oder der fette Text der Zeile.
+  Ein einzelner Tipp bleibt, wie er war. Soll ein Bild das nicht können: `data-pebs-kein-zoom`.
+- Hier nur die Erklärung in der Hilfe. Videos laufen nicht in der Karte, deshalb gibt es hier keinen Video-Zoom (anders BVB-Infos).
